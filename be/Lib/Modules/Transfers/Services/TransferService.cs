@@ -1,8 +1,9 @@
 using Lib.Modules.Storages.Entities;
 using Lib.Modules.Storages.Services;
 using Lib.Modules.Transfers.Adapters;
+using Lib.Modules.Transfers.Backends;
 using Lib.Modules.Transfers.DTOs;
-using Lib.Modules.Transfers.Factories;
+using Lib.Modules.Transfers.Providers;
 using tusdotnet.Models;
 using tusdotnet.Models.Configuration;
 
@@ -10,7 +11,7 @@ namespace Lib.Modules.Transfers.Services;
 
 public class TransferService(
     IStorageService storageService,
-    IStorageAdapterFactory adapterFactory
+    IStorageBackendResolver backendResolver
 ) : ITransferService
 {
     public async Task<DefaultTusConfiguration> GetTusConfigurationAsync(
@@ -19,8 +20,8 @@ public class TransferService(
         string scopePath
     )
     {
-        var adapter = await GetStorageAdapter(storageId);
-        var store = adapter.CreateTusStore(userId, scopePath);
+        var backend = await GetBackendAsync(storageId);
+        var store = backend.CreateTusStore(userId, scopePath);
 
         return new DefaultTusConfiguration
         {
@@ -39,8 +40,8 @@ public class TransferService(
         CancellationToken cancellationToken = default
     )
     {
-        var adapter = await GetStorageAdapter(storageId);
-        return await adapter.GetContentLengthAsync(filePath, cancellationToken);
+        var backend = await GetBackendAsync(storageId);
+        return await backend.CreateContentReader().GetContentLengthAsync(filePath, cancellationToken);
     }
 
     public async Task<Stream> GetContentAsync(
@@ -50,8 +51,8 @@ public class TransferService(
         CancellationToken cancellationToken = default
     )
     {
-        var adapter = await GetStorageAdapter(storageId);
-        return await adapter.GetContentAsync(filePath, range, cancellationToken);
+        var backend = await GetBackendAsync(storageId);
+        return await backend.CreateContentReader().GetContentAsync(filePath, range, cancellationToken);
     }
 
     public async Task<StorageHealthDto> GetStorageHealthAsync(
@@ -59,8 +60,8 @@ public class TransferService(
         CancellationToken cancellationToken = default
     )
     {
-        var adapter = await GetStorageAdapter(storageId);
-        return await adapter.GetStorageHealthAsync(cancellationToken);
+        var backend = await GetBackendAsync(storageId);
+        return await backend.CreateHealthProbe().CheckAsync(cancellationToken);
     }
     
     public async Task<StorageHealthDto> GetStorageHealthAsync(
@@ -68,18 +69,13 @@ public class TransferService(
         CancellationToken cancellationToken = default
     )
     {
-        var adapter = GetStorageAdapter(storage);
-        return await adapter.GetStorageHealthAsync(cancellationToken);
+        var backend = backendResolver.Resolve(storage);
+        return await backend.CreateHealthProbe().CheckAsync(cancellationToken);
     }
 
-    private async Task<IStorageAdapter> GetStorageAdapter(Guid storageId)
+    private async Task<IStorageBackendFactory> GetBackendAsync(Guid storageId)
     {
         var storage = await storageService.GetRawByIdAsync(storageId);
-        return GetStorageAdapter(storage);
-    }
-
-    private IStorageAdapter GetStorageAdapter(Storage storage)
-    {
-        return adapterFactory.Create(storage);
+        return backendResolver.Resolve(storage);
     }
 }

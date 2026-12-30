@@ -3,11 +3,10 @@ WORKDIR /src
 
 ARG INTERNAL_NUGET_HOST
 
-COPY MVCS.Backend.sln .
 COPY Api/Api.csproj Api/
 COPY Lib/Lib.csproj Lib/
 RUN if [ -n "INTERNAL_NUGET_HOST" ]; then dotnet nuget add source $INTERNAL_NUGET_HOST --name nuget_internal --allow-insecure-connections; fi
-RUN dotnet restore
+RUN dotnet restore Api/Api.csproj
 
 COPY . .
 RUN dotnet publish Api/Api.csproj -c Release -o /app/publish

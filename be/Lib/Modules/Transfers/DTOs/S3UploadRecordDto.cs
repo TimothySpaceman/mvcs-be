@@ -7,4 +7,4 @@ public record S3UploadRecordDto(
     long UploadLength,
     long Offset,
     string TusMetadata
-);
+) : IUploadRecord;

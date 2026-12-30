@@ -1,47 +1,33 @@
-using System.IO.Pipelines;
 using Lib.Infrastructure.Redis;
-using Lib.Modules.Transfers.Adapters;
-using Lib.Modules.Transfers.ConfigModels;
 using Lib.Modules.Transfers.DTOs;
 using Lib.Modules.Transfers.Factories;
-using Lib.Modules.Transfers.Helpers;
-using Lib.Shared.Exceptions;
-using tusdotnet.Models.Configuration;
+using Lib.Modules.Transfers.Utils;
 
 namespace Lib.Modules.Transfers.Stores;
 
-public class TusFtpStore : IFullTusStore
+public class TusFtpStore(
+    RemoteFileClientFactory clientFactory,
+    StoragePathResolver pathResolver,
+    Guid userId,
+    string scopePath,
+    IRedisService redisService
+) : TusStore<FtpUploadRecordDto>(pathResolver, userId, scopePath, redisService)
 {
     private const string PartSuffix = ".part";
 
-    private readonly FtpStorageConfig _config;
-    private readonly Guid _userId;
-    private readonly string _scopePath;
-    private readonly IRedisService _redisService;
+    protected override string RecordKeyPrefix => "ftp-uploads";
+    protected override TimeSpan RecordLifetime => TimeSpan.FromHours(6);
 
-    public TusFtpStore(
-        FtpStorageConfig config,
-        Guid userId,
-        string scopePath,
-        IRedisService redisService
+    protected override async Task<FtpUploadRecordDto> StartUploadAsync(
+        string filePath,
+        long uploadLength,
+        string metadata,
+        CancellationToken cancellationToken
     )
     {
-        _config = config;
-        _userId = userId;
-        _scopePath = scopePath;
-        _redisService = redisService;
-    }
+        var partPath = filePath + PartSuffix;
 
-    public async Task<string> CreateFileAsync(long uploadLength, string metadata, CancellationToken cancellationToken)
-    {
-        var parsedMetadata = TusMetadataHelper.ParseMetadata(metadata);
-        var fileName = parsedMetadata.TryGetValue("filename", out var fn) ? fn : Guid.NewGuid().ToString();
-
-        var finalPath = FtpStorageAdapter.BuildFilePath(_config, _scopePath, fileName);
-        var partPath = finalPath + PartSuffix;
-
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await clientFactory.OpenAsync(cancellationToken);
 
         await client.EnsureDirectoryAsync(GetDirectory(partPath), cancellationToken);
         if (await client.FileExistsAsync(partPath, cancellationToken))
@@ -51,19 +37,17 @@ public class TusFtpStore : IFullTusStore
 
         await client.AppendAsync(partPath, Stream.Null, cancellationToken);
 
-        var id = Guid.NewGuid().ToString();
-        var record = new FtpUploadRecordDto(finalPath, partPath, _userId, uploadLength, metadata);
-        await _redisService.SetAsync(BuildRecordKey(id), record, TimeSpan.FromHours(6));
-
-        return id;
+        return new FtpUploadRecordDto(filePath, partPath, UserId, uploadLength, metadata);
     }
 
-    public async Task<long> AppendDataAsync(string fileId, Stream stream, CancellationToken cancellationToken)
+    protected override async Task<long> WriteAsync(
+        string fileId,
+        FtpUploadRecordDto record,
+        Stream stream,
+        CancellationToken cancellationToken
+    )
     {
-        var record = await GetRecord(fileId);
-
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await clientFactory.OpenAsync(cancellationToken);
 
         var counting = new CountingStream(stream);
         await client.AppendAsync(record.PartPath, counting, cancellationToken);
@@ -71,58 +55,29 @@ public class TusFtpStore : IFullTusStore
         return counting.BytesRead;
     }
 
-    public Task<long> AppendDataAsync(string fileId, PipeReader pipeReader, CancellationToken cancellationToken)
+    protected override async Task<long> GetOffsetAsync(FtpUploadRecordDto record, CancellationToken cancellationToken)
     {
-        return AppendDataAsync(fileId, pipeReader.AsStream(), cancellationToken);
-    }
-
-    public async Task<long> GetUploadOffsetAsync(string fileId, CancellationToken cancellationToken)
-    {
-        var record = await GetRecord(fileId);
-
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await clientFactory.OpenAsync(cancellationToken);
 
         var size = await client.GetFileSizeAsync(record.PartPath, cancellationToken);
         return size < 0 ? 0 : size;
     }
 
-    public async Task<long?> GetUploadLengthAsync(string fileId, CancellationToken cancellationToken)
+    protected override async Task AbortUploadAsync(FtpUploadRecordDto record, CancellationToken cancellationToken)
     {
-        var record = await GetRecord(fileId, throwIfNotFound: false);
-        return record?.UploadLength;
-    }
-
-    public async Task<string> GetUploadMetadataAsync(string fileId, CancellationToken cancellationToken)
-    {
-        var record = await GetRecord(fileId);
-        return record.TusMetadata;
-    }
-
-    public Task<bool> FileExistAsync(string fileId, CancellationToken cancellationToken)
-    {
-        return _redisService.ExistsAsync(BuildRecordKey(fileId));
-    }
-
-    public async Task DeleteFileAsync(string fileId, CancellationToken cancellationToken)
-    {
-        var record = await GetRecord(fileId, throwIfNotFound: false);
-        if (record is null) return;
-
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await clientFactory.OpenAsync(cancellationToken);
         await client.DeleteFileAsync(record.PartPath, cancellationToken);
-
-        await _redisService.DeleteAsync(BuildRecordKey(fileId));
     }
 
-    public async Task CompleteUploadAsync(FileCompleteContext ctx)
+    protected override async Task FinishUploadAsync(
+        string fileId,
+        FtpUploadRecordDto record,
+        CancellationToken cancellationToken
+    )
     {
-        var record = await GetRecord(ctx.FileId);
+        await using var client = await clientFactory.OpenAsync(cancellationToken);
 
-        await using var client = RemoteFileClientFactory.Create(_config);
-
-        var finalSize = await client.GetFileSizeAsync(record.PartPath, ctx.CancellationToken);
+        var finalSize = await client.GetFileSizeAsync(record.PartPath, cancellationToken);
         if (finalSize != record.UploadLength)
         {
             throw new InvalidOperationException(
@@ -130,22 +85,7 @@ public class TusFtpStore : IFullTusStore
             );
         }
 
-        await client.RenameAsync(record.PartPath, record.FinalPath, ctx.CancellationToken);
-        await _redisService.DeleteAsync(BuildRecordKey(ctx.FileId));
-    }
-
-    private string BuildRecordKey(string fileId) => $"ftp-uploads:{_userId}:{fileId}";
-
-    private async Task<FtpUploadRecordDto> GetRecord(string fileId)
-    {
-        return (await GetRecord(fileId, throwIfNotFound: true))!;
-    }
-
-    private async Task<FtpUploadRecordDto?> GetRecord(string fileId, bool throwIfNotFound)
-    {
-        var record = await _redisService.GetAsync<FtpUploadRecordDto>(BuildRecordKey(fileId));
-        if (throwIfNotFound && record is null) throw new NotFoundException("Requested upload not found");
-        return record;
+        await client.RenameAsync(record.PartPath, record.FinalPath, cancellationToken);
     }
 
     private static string GetDirectory(string path)

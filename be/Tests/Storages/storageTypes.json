@@ -1,0 +1,143 @@
+{
+  "aws-s3": {
+    "label": "AWS S3",
+    "description": "AWS S3 Bucket",
+    "configSchema": {
+      "fields": [
+        {
+          "key": "endpoint",
+          "type": "text",
+          "label": "Endpoint URL",
+          "required": true,
+          "description": "S3-compatible endpoint, e.g. https://s3.amazonaws.com"
+        },
+        {
+          "key": "region",
+          "type": "text",
+          "label": "Region",
+          "required": true,
+          "description": "e.g. us-east-1",
+          "placeholder": null
+        },
+        {
+          "key": "bucket",
+          "type": "text",
+          "label": "Bucket Name",
+          "required": true,
+          "minLength": 1
+        },
+        {
+          "key": "accessKeyId",
+          "type": "text",
+          "label": "Access Key ID",
+          "required": true
+        },
+        {
+          "key": "secretAccessKey",
+          "type": "password",
+          "label": "Secret Access Key",
+          "required": true
+        }
+      ]
+    }
+  },
+  "ftp": {
+    "label": "FTP/SFTP",
+    "description": "Any FTP/SFTP Server",
+    "configSchema": {
+      "fields": [
+        {
+          "key": "ssh",
+          "type": "boolean",
+          "label": "Use SFTP",
+          "required": true,
+          "description": "SFTP is recommended as it provides atomic, encrypted transfers",
+          "defaultValue": true
+        },
+        {
+          "key": "host",
+          "type": "text",
+          "label": "Host",
+          "required": true,
+          "placeholder": "files.example.com"
+        },
+        {
+          "key": "port",
+          "max": 65535,
+          "min": 1,
+          "step": 1,
+          "type": "number",
+          "label": "Port",
+          "required": true,
+          "placeholder": "22 for SFTP, 21 for FTP"
+        },
+        {
+          "key": "username",
+          "type": "text",
+          "label": "Username",
+          "required": true
+        },
+        {
+          "key": "password",
+          "type": "password",
+          "label": "Password",
+          "required": false,
+          "description": "Required for FTP. For SFTP, provide either a password or a private key"
+        },
+        {
+          "key": "privateKey",
+          "type": "password",
+          "label": "Private key (SFTP)",
+          "required": false,
+          "description": "PEM-encoded private key. Leave blank to use password auth"
+        },
+        {
+          "key": "privateKeyPassphrase",
+          "type": "password",
+          "label": "Private key passphrase (SFTP)",
+          "required": false
+        },
+        {
+          "key": "ftpEncryption",
+          "type": "select",
+          "label": "FTP encryption",
+          "options": [
+            {
+              "label": "Auto (prefer FTPS)",
+              "value": "auto"
+            },
+            {
+              "label": "Explicit FTPS",
+              "value": "explicit"
+            },
+            {
+              "label": "Implicit FTPS",
+              "value": "implicit"
+            },
+            {
+              "label": "None (plain FTP)",
+              "value": "none"
+            }
+          ],
+          "required": false,
+          "description": "Only applies when protocol is FTP"
+        },
+        {
+          "key": "ftpValidateCertificate",
+          "type": "boolean",
+          "label": "Validate FTPS certificate",
+          "description": "Only applies when protocol is FTP",
+          "defaultValue": true
+        },
+        {
+          "key": "rootPath",
+          "type": "text",
+          "label": "Root path",
+          "required": false,
+          "description": "Base directory all files are written under, e.g. /uploads",
+          "placeholder": "/"
+        }
+      ]
+    }
+  }
+}

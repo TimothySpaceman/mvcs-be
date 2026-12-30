@@ -12,6 +12,7 @@ public static class StoragesModule
     {
         services.AddScoped<IStorageTypeRepository, StorageTypeRepository>();
         services.AddScoped<IStorageTypeService, StorageTypeService>();
+        services.AddHostedService<StorageTypeSeeder>();
         
         services.AddScoped<IStorageRepository, StorageRepository>();
         services.AddScoped<IStorageService, StorageService>();
