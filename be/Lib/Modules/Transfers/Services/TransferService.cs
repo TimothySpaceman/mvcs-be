@@ -3,7 +3,9 @@ using Lib.Modules.Storages.Services;
 using Lib.Modules.Transfers.Adapters;
 using Lib.Modules.Transfers.Backends;
 using Lib.Modules.Transfers.DTOs;
+using Lib.Modules.Transfers.Helpers;
 using Lib.Modules.Transfers.Providers;
+using Lib.Modules.Transfers.Stores;
 using tusdotnet.Models;
 using tusdotnet.Models.Configuration;
 
@@ -17,7 +19,8 @@ public class TransferService(
     public async Task<DefaultTusConfiguration> GetTusConfigurationAsync(
         Guid storageId,
         Guid userId,
-        string scopePath
+        string scopePath,
+        Func<CompletedUploadDto, Task>? onCompleted = null
     )
     {
         var backend = await GetBackendAsync(storageId);
@@ -29,7 +32,7 @@ public class TransferService(
             MetadataParsingStrategy = MetadataParsingStrategy.AllowEmptyValues,
             Events = new Events
             {
-                OnFileCompleteAsync = store.CompleteUploadAsync
+                OnFileCompleteAsync = ctx => CompleteUploadAsync(store, ctx, onCompleted)
             }
         };
     }
@@ -71,6 +74,21 @@ public class TransferService(
     {
         var backend = backendResolver.Resolve(storage);
         return await backend.CreateHealthProbe().CheckAsync(cancellationToken);
+    }
+
+    private static async Task CompleteUploadAsync(
+        IFullTusStore store,
+        FileCompleteContext ctx,
+        Func<CompletedUploadDto, Task>? onCompleted
+    )
+    {
+        var metadata = await store.GetUploadMetadataAsync(ctx.FileId, ctx.CancellationToken);
+
+        await store.CompleteUploadAsync(ctx);
+        if (onCompleted is not null)
+        {
+            await onCompleted(new CompletedUploadDto(TusMetadataHelper.ParseMetadata(metadata)));
+        }
     }
 
     private async Task<IStorageBackendFactory> GetBackendAsync(Guid storageId)

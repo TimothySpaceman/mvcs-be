@@ -4,6 +4,7 @@ using Lib.Infrastructure.Redis;
 using Lib.Modules.Storages.Entities;
 using Lib.Modules.Storages.Services;
 using Lib.Modules.Transfers;
+using Lib.Modules.Transfers.Providers;
 using Lib.Modules.Transfers.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
@@ -28,7 +29,8 @@ public sealed class TransferHost : IAsyncDisposable
 
     private TransferHost(
         Storage storage,
-        Func<ITransferService, Task<DefaultTusConfiguration>>? configure
+        Func<ITransferService, Task<DefaultTusConfiguration>>? configure,
+        Func<IRedisService, IStorageBackendResolver>? createResolver
     )
     {
         Storage = storage;
@@ -41,6 +43,7 @@ public sealed class TransferHost : IAsyncDisposable
         builder.Services.AddSingleton<IRedisService>(Redis);
         builder.Services.AddSingleton(storageService);
         builder.Services.AddTransfersModule();
+        if (createResolver is not null) builder.Services.AddSingleton(createResolver(Redis));
 
         _app = builder.Build();
         _app.MapTus("/uploads", async context =>
@@ -57,10 +60,11 @@ public sealed class TransferHost : IAsyncDisposable
 
     public static async Task<TransferHost> StartAsync(
         Storage storage,
-        Func<ITransferService, Task<DefaultTusConfiguration>>? configure = null
+        Func<ITransferService, Task<DefaultTusConfiguration>>? configure = null,
+        Func<IRedisService, IStorageBackendResolver>? createResolver = null
     )
     {
-        var host = new TransferHost(storage, configure);
+        var host = new TransferHost(storage, configure, createResolver);
         await host._app.StartAsync();
         host._client = host._app.GetTestClient();
         return host;

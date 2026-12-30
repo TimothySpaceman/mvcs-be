@@ -2,13 +2,11 @@ using Core.Blobs;
 using Core.Storage;
 using Lib.Modules.Projects.Entities;
 using Lib.Modules.Transfers.Adapters;
-using Lib.Modules.Transfers.Helpers;
+using Lib.Modules.Transfers.DTOs;
 using Lib.Modules.Transfers.Services;
 using Lib.Modules.Vcs.Repository;
 using Lib.Shared.Exceptions;
-using tusdotnet.Interfaces;
 using tusdotnet.Models;
-using tusdotnet.Models.Configuration;
 
 namespace Lib.Modules.Vcs.Services;
 
@@ -19,19 +17,17 @@ public class BlobTransferService(
 {
     public async Task<DefaultTusConfiguration> GetTusConfigurationAsync(Project project, Guid userId)
     {
-        var scopedPath = GetScopedPath(project.Id);
-        var tusConfig = await transferService.GetTusConfigurationAsync(project.StorageId, userId, scopedPath);
-        tusConfig.Events.OnFileCompleteAsync += ctx => OnBlobUploadCompleteAsync(ctx, project.Id);
-        return tusConfig;
+        return await transferService.GetTusConfigurationAsync(
+            project.StorageId,
+            userId,
+            GetScopedPath(project.Id),
+            upload => RegisterBlobAsync(upload, project.Id)
+        );
     }
 
-    private async Task OnBlobUploadCompleteAsync(FileCompleteContext ctx, Guid projectId)
+    private async Task RegisterBlobAsync(CompletedUploadDto upload, Guid projectId)
     {
-        var store = (ITusCreationStore)ctx.Store;
-        var metadata = await store.GetUploadMetadataAsync(ctx.FileId, ctx.CancellationToken);
-        var parsed = TusMetadataHelper.ParseMetadata(metadata);
-
-        var blobIdHex = parsed["filename"];
+        var blobIdHex = upload.Metadata["filename"];
         HashId blobId;
         try
         {
@@ -45,7 +41,7 @@ public class BlobTransferService(
         var existing = await blobMetadataRepository.GetByIdAsync(blobId, projectId);
         if (existing is not null) return;
 
-        var length = long.Parse(parsed["length"]);
+        var length = long.Parse(upload.Metadata["length"]);
         var blobMetadata = new BlobMetadata(blobId, length);
         await blobMetadataRepository.AddAsync(blobMetadata, projectId);
         await blobMetadataRepository.SaveChangesAsync();

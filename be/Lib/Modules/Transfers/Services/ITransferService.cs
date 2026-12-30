@@ -10,7 +10,8 @@ public interface ITransferService
     public Task<DefaultTusConfiguration> GetTusConfigurationAsync(
         Guid storageId,
         Guid userId,
-        string scopePath
+        string scopePath,
+        Func<CompletedUploadDto, Task>? onCompleted = null
     );
 
     public Task<long> GetContentLengthAsync(
