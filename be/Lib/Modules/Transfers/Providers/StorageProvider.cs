@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Lib.Modules.Storages.Entities;
+using Lib.Modules.Storages.Entities.Schema;
 using Lib.Modules.Transfers.Backends;
 
 namespace Lib.Modules.Transfers.Providers;
@@ -12,6 +13,10 @@ public abstract class StorageProvider<TConfig> : IStorageProvider
     };
 
     public abstract string Key { get; }
+    public abstract string Label { get; }
+    public abstract string Description { get; }
+
+    public abstract StorageConfigSchema BuildConfigSchema();
 
     public IStorageBackendFactory CreateBackend(Storage storage)
     {

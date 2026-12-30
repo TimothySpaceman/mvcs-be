@@ -15,4 +15,14 @@ public class StorageTypeRepository(AppDbContext db) : IStorageTypeRepository
     {
         return db.Set<StorageType>().FirstOrDefaultAsync(t => t.Id == id);
     }
+
+    public async Task AddAsync(StorageType storageType)
+    {
+        await db.Set<StorageType>().AddAsync(storageType);
+    }
+
+    public Task SaveChangesAsync()
+    {
+        return db.SaveChangesAsync();
+    }
 }
