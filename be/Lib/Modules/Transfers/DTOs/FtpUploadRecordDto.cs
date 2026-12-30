@@ -6,4 +6,4 @@ public record FtpUploadRecordDto(
     Guid UserId,
     long UploadLength,
     string TusMetadata
-);
+) : IUploadRecord;

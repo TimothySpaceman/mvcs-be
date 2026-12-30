@@ -1,97 +1,57 @@
-using System.IO.Pipelines;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Lib.Infrastructure.Redis;
 using Lib.Modules.Transfers.ConfigModels;
 using Lib.Modules.Transfers.DTOs;
-using Lib.Modules.Transfers.Helpers;
 using Lib.Modules.Transfers.Utils;
-using Lib.Shared.Exceptions;
-using tusdotnet.Models.Configuration;
 
 namespace Lib.Modules.Transfers.Stores;
 
-public class TusS3Store : IFullTusStore, IDisposable
+public class TusS3Store(
+    S3StorageConfig config,
+    IAmazonS3 s3Client,
+    StoragePathResolver pathResolver,
+    Guid userId,
+    string scopePath,
+    IRedisService redisService
+) : TusStore<S3UploadRecordDto>(pathResolver, userId, scopePath, redisService), IDisposable
 {
-    private readonly S3StorageConfig _config;
-    private readonly Guid _userId;
-    private readonly string _scopePath;
-    private readonly IRedisService _redisService;
-    private readonly IAmazonS3 _s3Client;
-    private readonly StoragePathResolver _pathResolver;
+    protected override string RecordKeyPrefix => "uploads";
+    protected override TimeSpan RecordLifetime => TimeSpan.FromMinutes(30);
 
-    public TusS3Store(
-        S3StorageConfig config,
-        IAmazonS3 s3Client,
-        StoragePathResolver pathResolver,
-        Guid userId,
-        string scopePath,
-        IRedisService redisService
+    protected override async Task<S3UploadRecordDto> StartUploadAsync(
+        string filePath,
+        long uploadLength,
+        string metadata,
+        CancellationToken cancellationToken
     )
     {
-        _config = config;
-        _s3Client = s3Client;
-        _pathResolver = pathResolver;
-        _userId = userId;
-        _scopePath = scopePath;
-        _redisService = redisService;
-    }
-
-    public async Task<string> CreateFileAsync(long uploadLength, string metadata, CancellationToken cancellationToken)
-    {
-        var parsedMetadata = TusMetadataHelper.ParseMetadata(metadata);
-        var fileName = parsedMetadata.TryGetValue("filename", out var fn) ? fn : Guid.NewGuid().ToString();
-
         var request = new InitiateMultipartUploadRequest
         {
-            BucketName = _config.Bucket,
-            Key = _pathResolver.Resolve(_scopePath, fileName)
+            BucketName = config.Bucket,
+            Key = filePath
         };
-        var response = await _s3Client.InitiateMultipartUploadAsync(request, cancellationToken);
+        var response = await s3Client.InitiateMultipartUploadAsync(request, cancellationToken);
 
-        var uploadRecord = new S3UploadRecordDto(
+        return new S3UploadRecordDto(
             response.UploadId,
             response.Key,
-            _userId,
+            UserId,
             uploadLength,
             0,
             metadata
         );
-
-        var id = Guid.NewGuid().ToString();
-        await _redisService.SetAsync(BuildUploadRecordKey(id), uploadRecord, TimeSpan.FromMinutes(30));
-
-        return id;
     }
 
-    public async Task<long?> GetUploadLengthAsync(string fileId, CancellationToken cancellationToken)
+    protected override async Task<long> WriteAsync(
+        string fileId,
+        S3UploadRecordDto record,
+        Stream stream,
+        CancellationToken cancellationToken
+    )
     {
-        var record = await GetUploadRecord(fileId, false);
-        return record?.UploadLength;
-    }
-
-    public async Task<long> GetUploadOffsetAsync(string fileId, CancellationToken cancellationToken)
-    {
-        var record = await GetUploadRecord(fileId);
-        return record.Offset;
-    }
-
-    public async Task<string> GetUploadMetadataAsync(string fileId, CancellationToken cancellationToken)
-    {
-        var record = await GetUploadRecord(fileId);
-        return record.TusMetadata;
-    }
-
-    public Task<bool> FileExistAsync(string fileId, CancellationToken cancellationToken)
-    {
-        return _redisService.ExistsAsync(BuildUploadRecordKey(fileId));
-    }
-
-    public async Task<long> AppendDataAsync(string fileId, Stream stream, CancellationToken cancellationToken)
-    {
-        var record = await GetUploadRecord(fileId);
-        var partsKey = BuildUploadPartsKey(fileId);
-        var partNumber = (int)await _redisService.ListLengthAsync(partsKey) + 1;
+        var partsKey = BuildPartsKey(fileId);
+        var partNumber = (int)await RedisService.ListLengthAsync(partsKey) + 1;
 
         using var buffer = new MemoryStream();
         await stream.CopyToAsync(buffer, cancellationToken);
@@ -100,95 +60,69 @@ public class TusS3Store : IFullTusStore, IDisposable
 
         var request = new UploadPartRequest
         {
-            BucketName = _config.Bucket,
+            BucketName = config.Bucket,
             Key = record.S3Key,
             UploadId = record.S3UploadId,
             PartNumber = partNumber,
             InputStream = buffer,
         };
-        var response = await _s3Client.UploadPartAsync(request, cancellationToken);
+        var response = await s3Client.UploadPartAsync(request, cancellationToken);
 
         var partRecord = new S3UploadPartDto(
             partNumber,
             response.ETag
         );
-        await _redisService.ListPushAsync(partsKey, partRecord, TimeSpan.FromMinutes(30));
-
-        await _redisService.SetAsync(
-            BuildUploadRecordKey(fileId),
-            record with { Offset = record.Offset + bytesWritten },
-            TimeSpan.FromMinutes(30)
-        );
+        await RedisService.ListPushAsync(partsKey, partRecord, RecordLifetime);
+        await SaveRecordAsync(fileId, record with { Offset = record.Offset + bytesWritten });
 
         return bytesWritten;
     }
 
-    public Task<long> AppendDataAsync(string fileId, PipeReader pipeReader, CancellationToken cancellationToken)
+    protected override Task<long> GetOffsetAsync(S3UploadRecordDto record, CancellationToken cancellationToken)
     {
-        return AppendDataAsync(fileId, pipeReader.AsStream(), cancellationToken);
+        return Task.FromResult(record.Offset);
     }
 
-    public async Task DeleteFileAsync(string fileId, CancellationToken cancellationToken)
+    protected override Task AbortUploadAsync(S3UploadRecordDto record, CancellationToken cancellationToken)
     {
-        var record = await GetUploadRecord(fileId);
-
         var request = new AbortMultipartUploadRequest
         {
-            BucketName = _config.Bucket,
+            BucketName = config.Bucket,
             Key = record.S3Key,
             UploadId = record.S3UploadId
         };
-        await _s3Client.AbortMultipartUploadAsync(request, cancellationToken);
-
-        await _redisService.DeleteAsync(BuildUploadRecordKey(fileId));
-        await _redisService.DeleteAsync(BuildUploadPartsKey(fileId));
+        return s3Client.AbortMultipartUploadAsync(request, cancellationToken);
     }
 
-    public async Task CompleteUploadAsync(FileCompleteContext ctx)
+    protected override async Task FinishUploadAsync(
+        string fileId,
+        S3UploadRecordDto record,
+        CancellationToken cancellationToken
+    )
     {
-        var record = await GetUploadRecord(ctx.FileId);
-
         var request = new CompleteMultipartUploadRequest
         {
-            BucketName = _config.Bucket,
+            BucketName = config.Bucket,
             Key = record.S3Key,
             UploadId = record.S3UploadId,
         };
 
-        var partsKey = BuildUploadPartsKey(ctx.FileId);
-        var parts = await _redisService.ListGetAllAsync<S3UploadPartDto>(partsKey);
+        var parts = await RedisService.ListGetAllAsync<S3UploadPartDto>(BuildPartsKey(fileId));
         request.AddPartETags(parts.Select(p => new PartETag(p.PartNumber, p.ETag)));
 
-        await _s3Client.CompleteMultipartUploadAsync(request, ctx.CancellationToken);
-        await _redisService.DeleteAsync(BuildUploadRecordKey(ctx.FileId));
-        await _redisService.DeleteAsync(BuildUploadPartsKey(ctx.FileId));
+        await s3Client.CompleteMultipartUploadAsync(request, cancellationToken);
     }
 
-    private string BuildUploadRecordKey(string fileId)
+    protected override async Task DeleteRecordAsync(string fileId)
     {
-        return $"uploads:{_userId}:{fileId}";
+        await base.DeleteRecordAsync(fileId);
+        await RedisService.DeleteAsync(BuildPartsKey(fileId));
     }
 
-    private string BuildUploadPartsKey(string fileId)
-    {
-        return $"uploads:{_userId}:{fileId}:parts";
-    }
-
-    private async Task<S3UploadRecordDto> GetUploadRecord(string fileId)
-    {
-        return (await GetUploadRecord(fileId, true))!;
-    }
-
-    private async Task<S3UploadRecordDto?> GetUploadRecord(string fileId, bool throwIfNotFound)
-    {
-        var key = BuildUploadRecordKey(fileId);
-        var record = await _redisService.GetAsync<S3UploadRecordDto>(key);
-        if (throwIfNotFound && record is null) throw new NotFoundException("Requested upload not found");
-        return record;
-    }
+    private string BuildPartsKey(string fileId) => $"{BuildRecordKey(fileId)}:parts";
 
     public void Dispose()
     {
-        _s3Client.Dispose();
+        s3Client.Dispose();
     }
 }

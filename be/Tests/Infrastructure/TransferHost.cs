@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using tusdotnet;
+using tusdotnet.Models;
 
 namespace Tests.Infrastructure;
 
@@ -25,7 +26,10 @@ public sealed class TransferHost : IAsyncDisposable
     public InMemoryRedisService Redis { get; } = new();
     public ITransferService TransferService { get; }
 
-    private TransferHost(Storage storage)
+    private TransferHost(
+        Storage storage,
+        Func<ITransferService, Task<DefaultTusConfiguration>>? configure
+    )
     {
         Storage = storage;
 
@@ -42,16 +46,21 @@ public sealed class TransferHost : IAsyncDisposable
         _app.MapTus("/uploads", async context =>
         {
             var transferService = context.RequestServices.GetRequiredService<ITransferService>();
-            return await transferService.GetTusConfigurationAsync(storage.Id, Guid.Empty, Scope);
+            return configure is null
+                ? await transferService.GetTusConfigurationAsync(storage.Id, Guid.Empty, Scope)
+                : await configure(transferService);
         });
 
         _scope = _app.Services.CreateAsyncScope();
         TransferService = _scope.ServiceProvider.GetRequiredService<ITransferService>();
     }
 
-    public static async Task<TransferHost> StartAsync(Storage storage)
+    public static async Task<TransferHost> StartAsync(
+        Storage storage,
+        Func<ITransferService, Task<DefaultTusConfiguration>>? configure = null
+    )
     {
-        var host = new TransferHost(storage);
+        var host = new TransferHost(storage, configure);
         await host._app.StartAsync();
         host._client = host._app.GetTestClient();
         return host;
