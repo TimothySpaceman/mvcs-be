@@ -14,7 +14,7 @@ public class TusS3Store(
     Guid userId,
     string scopePath,
     IRedisService redisService
-) : TusStore<S3UploadRecordDto>(pathResolver, userId, scopePath, redisService), IDisposable
+) : TusStore<S3UploadRecordDto>(pathResolver, userId, scopePath, redisService)
 {
     protected override string RecordKeyPrefix => "uploads";
     protected override TimeSpan RecordLifetime => TimeSpan.FromMinutes(30);
@@ -120,9 +120,4 @@ public class TusS3Store(
     }
 
     private string BuildPartsKey(string fileId) => $"{BuildRecordKey(fileId)}:parts";
-
-    public void Dispose()
-    {
-        s3Client.Dispose();
-    }
 }
