@@ -1,6 +1,7 @@
 using Lib.Modules.Users.DTOs;
 using Lib.Modules.Users.Repositories;
 using Lib.Modules.Users.Services;
+using Lib.Shared;
 using Lib.Shared.DTOs;
 using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -15,21 +16,16 @@ public class UserController(
     ICurrentUser currentUser
 ) : ControllerBase
 {
-    private const int MaxItemsPerPage = 100;
-    private const int MinItemsPerPage = 1;
-    private const int DefaultItemsPerPage = 20;
     private const int MaxBulkIds = 100;
-    private const int MinPage = 1;
 
     [HttpGet]
     public async Task<ActionResult<PagedResultDto<UserDto>>> GetAll(
-        [FromQuery] int page = MinPage,
-        [FromQuery] int itemsPerPage = DefaultItemsPerPage,
+        [FromQuery] int page = Pagination.MinPage,
+        [FromQuery] int itemsPerPage = Pagination.DefaultItemsPerPage,
         [FromQuery] string? search = null
     )
     {
-        if (page < MinPage || itemsPerPage < MinItemsPerPage || itemsPerPage > MaxItemsPerPage)
-            return BadRequest(new { message = "Invalid pagination parameters" });
+        Pagination.Validate(page, itemsPerPage);
 
         var result = await userService.GetAllAsync(new UserFilter
         {

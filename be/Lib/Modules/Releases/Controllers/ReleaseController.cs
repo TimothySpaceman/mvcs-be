@@ -5,6 +5,7 @@ using Lib.Modules.Releases.Services;
 using Lib.Modules.Transfers.Adapters;
 using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Services;
+using Lib.Shared;
 using Lib.Shared.DTOs;
 using Lib.Shared.Exceptions;
 using Lib.Shared.Identity;
@@ -24,22 +25,14 @@ public class ReleaseController(
     ICurrentUser currentUser
 ) : ControllerBase
 {
-    private const int MaxItemsPerPage = 100;
-    private const int MinItemsPerPage = 1;
-    private const int DefaultItemsPerPage = 20;
-    private const int MinPage = 1;
-
     [HttpGet("{projectId:guid}/releases")]
     public async Task<ActionResult<PagedResultDto<ReleaseDto>>> GetAll(
         [FromRoute] Guid projectId,
-        [FromQuery] int page = MinPage,
-        [FromQuery] int itemsPerPage = DefaultItemsPerPage
+        [FromQuery] int page = Pagination.MinPage,
+        [FromQuery] int itemsPerPage = Pagination.DefaultItemsPerPage
     )
     {
-        if (page < MinPage || itemsPerPage < MinItemsPerPage || itemsPerPage > MaxItemsPerPage)
-        {
-            return BadRequest(new { message = "Invalid pagination parameters" });
-        }
+        Pagination.Validate(page, itemsPerPage);
 
         await projectAccess.GetReadableAsync(projectId);
 

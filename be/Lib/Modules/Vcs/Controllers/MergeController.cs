@@ -5,6 +5,7 @@ using Lib.Modules.Users.Services;
 using Lib.Modules.Vcs.DTOs;
 using Lib.Modules.Vcs.Repository;
 using Lib.Modules.Vcs.Services;
+using Lib.Shared;
 using Lib.Shared.DTOs;
 using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -22,24 +23,16 @@ public class MergeController(
     ICurrentUser currentUser
 ) : ControllerBase
 {
-    private const int MinPage = 1;
-    private const int DefaultItemsPerPage = 20;
-    private const int MinItemsPerPage = 1;
-    private const int MaxItemsPerPage = 100;
-
     [Authorize]
     [HttpGet("{projectId:guid}/vcs/merge-requests")]
     public async Task<ActionResult<PagedResultDto<MergeRequestDto>>> GetMergeRequests(
         [FromRoute] Guid projectId,
-        [FromQuery] int page = MinPage,
-        [FromQuery] int itemsPerPage = DefaultItemsPerPage,
+        [FromQuery] int page = Pagination.MinPage,
+        [FromQuery] int itemsPerPage = Pagination.DefaultItemsPerPage,
         CancellationToken cancellationToken = default
     )
     {
-        if (page < MinPage || itemsPerPage < MinItemsPerPage || itemsPerPage > MaxItemsPerPage)
-        {
-            return BadRequest(new { message = "Invalid pagination parameters" });
-        }
+        Pagination.Validate(page, itemsPerPage);
 
         await projectAccess.GetReadableAsync(projectId);
 

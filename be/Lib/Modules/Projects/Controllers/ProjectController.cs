@@ -2,6 +2,7 @@ using Lib.Modules.Projects.DTOs;
 using Lib.Modules.Projects.Repositories;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Storages.Services;
+using Lib.Shared;
 using Lib.Shared.DTOs;
 using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
@@ -18,15 +19,10 @@ public class ProjectController(
     ICurrentUser currentUser
 ) : ControllerBase
 {
-    private const int MaxItemsPerPage = 100;
-    private const int MinItemsPerPage = 1;
-    private const int DefaultItemsPerPage = 20;
-    private const int MinPage = 1;
-    
     [HttpGet]
     public async Task<ActionResult<PagedResultDto<ProjectDto>>> Search(
-        [FromQuery] int page = MinPage,
-        [FromQuery] int itemsPerPage = DefaultItemsPerPage,
+        [FromQuery] int page = Pagination.MinPage,
+        [FromQuery] int itemsPerPage = Pagination.DefaultItemsPerPage,
         [FromQuery] bool? isPublic = null,
         [FromQuery] bool? explicitAccessOnly = null,
         [FromQuery] string? search = null,
@@ -34,10 +30,7 @@ public class ProjectController(
         [FromQuery] Guid? storageId = null
     )
     {
-        if (page < MinPage || itemsPerPage < MinItemsPerPage || itemsPerPage > MaxItemsPerPage)
-        {
-            return BadRequest(new { message = "Invalid pagination parameters" });
-        }
+        Pagination.Validate(page, itemsPerPage);
 
         var userId = currentUser.IdOrNull;
         var filter = new ProjectFilter
