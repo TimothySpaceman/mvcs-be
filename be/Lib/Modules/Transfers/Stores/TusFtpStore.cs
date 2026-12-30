@@ -1,10 +1,9 @@
 using System.IO.Pipelines;
 using Lib.Infrastructure.Redis;
-using Lib.Modules.Transfers.Adapters;
-using Lib.Modules.Transfers.ConfigModels;
 using Lib.Modules.Transfers.DTOs;
 using Lib.Modules.Transfers.Factories;
 using Lib.Modules.Transfers.Helpers;
+using Lib.Modules.Transfers.Utils;
 using Lib.Shared.Exceptions;
 using tusdotnet.Models.Configuration;
 
@@ -14,22 +13,22 @@ public class TusFtpStore : IFullTusStore
 {
     private const string PartSuffix = ".part";
 
-    private readonly FtpStorageConfig _config;
     private readonly RemoteFileClientFactory _clientFactory;
+    private readonly StoragePathResolver _pathResolver;
     private readonly Guid _userId;
     private readonly string _scopePath;
     private readonly IRedisService _redisService;
 
     public TusFtpStore(
-        FtpStorageConfig config,
         RemoteFileClientFactory clientFactory,
+        StoragePathResolver pathResolver,
         Guid userId,
         string scopePath,
         IRedisService redisService
     )
     {
-        _config = config;
         _clientFactory = clientFactory;
+        _pathResolver = pathResolver;
         _userId = userId;
         _scopePath = scopePath;
         _redisService = redisService;
@@ -40,7 +39,7 @@ public class TusFtpStore : IFullTusStore
         var parsedMetadata = TusMetadataHelper.ParseMetadata(metadata);
         var fileName = parsedMetadata.TryGetValue("filename", out var fn) ? fn : Guid.NewGuid().ToString();
 
-        var finalPath = FtpStorageAdapter.BuildFilePath(_config, _scopePath, fileName);
+        var finalPath = _pathResolver.Resolve(_scopePath, fileName);
         var partPath = finalPath + PartSuffix;
 
         await using var client = await _clientFactory.OpenAsync(cancellationToken);

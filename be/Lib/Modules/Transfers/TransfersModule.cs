@@ -1,4 +1,4 @@
-using Lib.Modules.Transfers.Factories;
+using Lib.Modules.Transfers.Providers;
 using Lib.Modules.Transfers.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -8,7 +8,10 @@ public static class TransfersModule
 {
     public static IServiceCollection AddTransfersModule(this IServiceCollection services)
     {
-        services.AddScoped<IStorageAdapterFactory, StorageAdapterFactory>();
+        services.AddSingleton<IStorageProvider, S3StorageProvider>();
+        services.AddSingleton<IStorageProvider, FtpStorageProvider>();
+        services.AddSingleton<IStorageBackendResolver, StorageBackendResolver>();
+
         services.AddScoped<ITransferService, TransferService>();
  
         return services;

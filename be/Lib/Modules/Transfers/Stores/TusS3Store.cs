@@ -2,10 +2,10 @@ using System.IO.Pipelines;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Lib.Infrastructure.Redis;
-using Lib.Modules.Transfers.Adapters;
 using Lib.Modules.Transfers.ConfigModels;
 using Lib.Modules.Transfers.DTOs;
 using Lib.Modules.Transfers.Helpers;
+using Lib.Modules.Transfers.Utils;
 using Lib.Shared.Exceptions;
 using tusdotnet.Models.Configuration;
 
@@ -17,11 +17,13 @@ public class TusS3Store : IFullTusStore, IDisposable
     private readonly Guid _userId;
     private readonly string _scopePath;
     private readonly IRedisService _redisService;
-    private readonly AmazonS3Client _s3Client;
+    private readonly IAmazonS3 _s3Client;
+    private readonly StoragePathResolver _pathResolver;
 
     public TusS3Store(
         S3StorageConfig config,
-        AmazonS3Client s3Client,
+        IAmazonS3 s3Client,
+        StoragePathResolver pathResolver,
         Guid userId,
         string scopePath,
         IRedisService redisService
@@ -29,6 +31,7 @@ public class TusS3Store : IFullTusStore, IDisposable
     {
         _config = config;
         _s3Client = s3Client;
+        _pathResolver = pathResolver;
         _userId = userId;
         _scopePath = scopePath;
         _redisService = redisService;
@@ -42,7 +45,7 @@ public class TusS3Store : IFullTusStore, IDisposable
         var request = new InitiateMultipartUploadRequest
         {
             BucketName = _config.Bucket,
-            Key = S3StorageAdapter.BuildFilePath(_config, _scopePath, fileName)
+            Key = _pathResolver.Resolve(_scopePath, fileName)
         };
         var response = await _s3Client.InitiateMultipartUploadAsync(request, cancellationToken);
 
