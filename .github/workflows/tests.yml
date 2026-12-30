@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [ dev, main ]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout backend
+        uses: actions/checkout@v4
+        with:
+          path: mvcs-be
+
+      - name: Checkout core
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/mvcs-core
+          token: ${{ secrets.SUT_REPOS_TOKEN }}
+          path: mvcs-core
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Pack core
+        run: |
+          dotnet pack mvcs-core/Core/Core.csproj -c Release -o nupkg
+          dotnet nuget add source "$GITHUB_WORKSPACE/nupkg" --name core_local
+
+      - name: Run tests
+        run: dotnet test mvcs-be/be/Tests/Tests.csproj
