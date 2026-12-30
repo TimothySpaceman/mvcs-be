@@ -1,17 +1,6 @@
+using Microsoft.AspNetCore.Http;
+
 namespace Lib.Shared.Exceptions;
 
-[Serializable]
-public class RangeNotSatisfiableException : Exception
-{
-    public RangeNotSatisfiableException()
-    {
-    }
-
-    public RangeNotSatisfiableException(string message) : base(message)
-    {
-    }
-
-    public RangeNotSatisfiableException(string message, Exception inner) : base(message, inner)
-    {
-    }
-}
+public class RangeNotSatisfiableException(string message, Exception? inner = null)
+    : ApiException(StatusCodes.Status416RangeNotSatisfiable, message, inner);

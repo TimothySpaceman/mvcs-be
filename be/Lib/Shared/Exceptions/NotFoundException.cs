@@ -1,17 +1,6 @@
+using Microsoft.AspNetCore.Http;
+
 namespace Lib.Shared.Exceptions;
 
-[Serializable]
-public class NotFoundException : Exception
-{
-    public NotFoundException()
-    {
-    }
-
-    public NotFoundException(string message) : base(message)
-    {
-    }
-
-    public NotFoundException(string message, Exception inner) : base(message, inner)
-    {
-    }
-}
+public class NotFoundException(string message, Exception? inner = null)
+    : ApiException(StatusCodes.Status404NotFound, message, inner);

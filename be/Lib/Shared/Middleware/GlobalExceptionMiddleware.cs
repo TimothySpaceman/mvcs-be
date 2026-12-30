@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Core.Exceptions;
 using Lib.Shared.Exceptions;
 using Microsoft.AspNetCore.Http;
@@ -14,31 +13,39 @@ public class GlobalExceptionMiddleware(RequestDelegate next, ILogger<GlobalExcep
         {
             await next(context);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!context.Response.HasStarted)
         {
-            logger.LogError(ex, "An exception occurred: {Message}", ex.Message);
             await HandleExceptionAsync(context, ex);
         }
     }
 
-    private static async Task HandleExceptionAsync(HttpContext context, Exception exception)
+    private async Task HandleExceptionAsync(HttpContext context, Exception exception)
     {
-        context.Response.ContentType = "application/json";
+        var statusCode = GetStatusCode(exception);
+        var isInternal = statusCode == StatusCodes.Status500InternalServerError;
 
-        context.Response.StatusCode = exception switch
+        logger.Log(
+            isInternal ? LogLevel.Error : LogLevel.Information,
+            isInternal ? exception : null,
+            "Request failed with status {StatusCode}: {Message}",
+            statusCode,
+            exception.Message
+        );
+
+        context.Response.StatusCode = statusCode;
+        await context.Response.WriteAsJsonAsync(new
         {
-            BadRequestException => StatusCodes.Status400BadRequest,
-            UnauthorizedException => StatusCodes.Status401Unauthorized,
-            ForbiddenException => StatusCodes.Status403Forbidden,
-            NotFoundException => StatusCodes.Status404NotFound,
+            message = isInternal ? "Internal server error" : exception.Message
+        });
+    }
+
+    private static int GetStatusCode(Exception exception)
+    {
+        return exception switch
+        {
+            ApiException apiException => apiException.StatusCode,
             CommitNotFoundException => StatusCodes.Status404NotFound,
-            ConflictException => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status500InternalServerError
         };
-
-        var isInternal = context.Response.StatusCode == StatusCodes.Status500InternalServerError;
-        var response = new { message = isInternal ? "Internal server error" : exception.Message };
-
-        await context.Response.WriteAsync(JsonSerializer.Serialize(response));
     }
 }

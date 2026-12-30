@@ -1,17 +1,6 @@
+using Microsoft.AspNetCore.Http;
+
 namespace Lib.Shared.Exceptions;
 
-[Serializable]
-public class UnauthorizedException : Exception
-{
-    public UnauthorizedException()
-    {
-    }
-
-    public UnauthorizedException(string message) : base(message)
-    {
-    }
-
-    public UnauthorizedException(string message, Exception inner) : base(message, inner)
-    {
-    }
-}
+public class UnauthorizedException(string message, Exception? inner = null)
+    : ApiException(StatusCodes.Status401Unauthorized, message, inner);
