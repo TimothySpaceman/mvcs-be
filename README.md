@@ -56,3 +56,11 @@ Then run deployment with specified compose files:
 ```sh
 docker compose -f docker-compose.yml -f docker-compose.frontend.yml up -d --build
 ```
+
+## Tests
+
+Tests start temporary S3, FTP, SFTP and Postgres containers, so Docker must be running:
+
+```sh
+dotnet test be/Tests
+```
