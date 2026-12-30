@@ -3,6 +3,7 @@ using Lib.Modules.Auth.Configurations;
 using Lib.Modules.Auth.Entities;
 using Lib.Modules.Auth.Repositories;
 using Lib.Modules.Auth.Services;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
@@ -31,6 +32,9 @@ public static class AuthModule
 
         services.AddScoped<IPasswordHasher<UserCredentials>, PasswordHasher<UserCredentials>>();
         services.AddScoped<IJwtService, JwtService>();
+
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, CurrentUser>();
 
         services.AddAuthentication(options =>
             {

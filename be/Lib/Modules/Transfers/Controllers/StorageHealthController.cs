@@ -1,8 +1,7 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Lib.Modules.Storages.Services;
 using Lib.Modules.Transfers.DTOs;
 using Lib.Modules.Transfers.Services;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Lib.Modules.Transfers.Controllers;
@@ -11,7 +10,8 @@ namespace Lib.Modules.Transfers.Controllers;
 [Route("api/storages")]
 public class StorageHealthController(
     IStorageService storageService,
-    ITransferService transferService
+    ITransferService transferService,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     [HttpGet("{storageId:guid}/health")]
@@ -21,7 +21,7 @@ public class StorageHealthController(
     )
     {
         var storage = await storageService.GetRawByIdAsync(storageId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.IdOrNull;
 
         if (!storage.CanRead(userId))
         {
@@ -33,13 +33,5 @@ public class StorageHealthController(
 
         var health = await transferService.GetStorageHealthAsync(storage, cancellationToken);
         return Ok(health);
-    }
-
-    private Guid? GetCurrentUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        return userIdClaim is null ? null : Guid.Parse(userIdClaim.Value);
     }
 }

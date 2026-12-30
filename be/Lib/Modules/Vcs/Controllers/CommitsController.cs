@@ -1,11 +1,10 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Core.Commits;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Vcs.DTOs;
 using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Services;
 using Lib.Shared.DTOs;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ICommitService = Lib.Modules.Vcs.Services.ICommitService;
 
@@ -16,7 +15,8 @@ namespace Lib.Modules.Vcs.Controllers;
 public class CommitsController(
     IProjectService projectService,
     IRefService refService,
-    ICommitService commitService
+    ICommitService commitService,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     private const int DefaultHistoryLimit = 50;
@@ -38,7 +38,7 @@ public class CommitsController(
         }
 
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.IdOrNull;
         if (!project.CanRead(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -98,7 +98,7 @@ public class CommitsController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(GetCurrentUserId()))
+        if (!project.CanRead(currentUser.IdOrNull))
         {
             return (null, NotFound(new { message = "Project not found" }));
         }
@@ -117,12 +117,4 @@ public class CommitsController(
 
         return (commit, null);
     }
-    
-    private Guid? GetCurrentUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        return userIdClaim is null ? null : Guid.Parse(userIdClaim.Value);
     }
-}

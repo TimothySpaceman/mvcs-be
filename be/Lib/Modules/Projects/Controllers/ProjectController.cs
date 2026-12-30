@@ -1,11 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Lib.Modules.Projects.DTOs;
 using Lib.Modules.Projects.Repositories;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Storages.Services;
 using Lib.Shared.DTOs;
-using Lib.Shared.Exceptions;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +11,11 @@ namespace Lib.Modules.Projects.Controllers;
 
 [ApiController]
 [Route("api/projects")]
-public class ProjectController(IProjectService projectService, IStorageService storageService) : ControllerBase
+public class ProjectController(
+    IProjectService projectService,
+    IStorageService storageService,
+    ICurrentUser currentUser
+) : ControllerBase
 {
     private const int MaxItemsPerPage = 100;
     private const int MinItemsPerPage = 1;
@@ -36,7 +38,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
             return BadRequest(new { message = "Invalid pagination parameters" });
         }
 
-        var userId = GetCurrentUserId(allowAnonymous: true);
+        var userId = currentUser.IdOrNull;
         var filter = new ProjectFilter
         {
             Page = page,
@@ -55,7 +57,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     [HttpGet("mine")]
     public async Task<ActionResult<List<ProjectDto>>> GetMine()
     {
-        var userId = GetCurrentUserId();
+        var userId = currentUser.Id;
         return Ok(await projectService.GetAllByAuthorIdAsync(userId));
     }
 
@@ -63,7 +65,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     public async Task<ActionResult<ProjectDto>> GetById(Guid id)
     {
         var project = await projectService.GetRawByIdAsync(id);
-        var userId = GetCurrentUserId(true);
+        var userId = currentUser.IdOrNull;
         if (project.CanRead(userId)) return Ok(ProjectDto.FromProject(project, userId));
         return NotFound(new { message = "Project not found" });
     }
@@ -72,7 +74,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     [HttpPost]
     public async Task<ActionResult<ProjectDto>> Create([FromBody] ProjectCreateDto createDto)
     {
-        var userId = GetCurrentUserId();
+        var userId = currentUser.Id;
 
         var storage = await storageService.GetRawByIdAsync(createDto.StorageId);
         if (storage.IsPublic) return await projectService.CreateAsync(userId, createDto);
@@ -96,7 +98,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     public async Task<ActionResult<ProjectDto>> Update(Guid id, [FromBody] ProjectUpdateDto dto)
     {
         var project = await projectService.GetByIdAsync(id);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.Id;
         if (project is null || project.AuthorId != userId)
         {
             return NotFound(new
@@ -114,7 +116,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     public async Task<ActionResult<ProjectDto>> Delete(Guid id)
     {
         var project = await projectService.GetByIdAsync(id);
-        if (project is null || project.AuthorId != GetCurrentUserId())
+        if (project is null || project.AuthorId != currentUser.Id)
         {
             return NotFound(new { message = "Project not found" });
         }
@@ -131,7 +133,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanReadExplicitly(GetCurrentUserId()))
+        if (!project.CanReadExplicitly(currentUser.Id))
         {
             return NotFound(new { message = "Project not found" });
         }
@@ -153,7 +155,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     public async Task<ActionResult> GrantAccess(Guid projectId, Guid targetUserId, [FromBody] ProjectGrantAccessDto dto)
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.Id;
 
         if (!project.CanReadExplicitly(userId)) 
         {
@@ -173,7 +175,7 @@ public class ProjectController(IProjectService projectService, IStorageService s
     public async Task<ActionResult> RevokeAccess(Guid projectId, Guid targetUserId)
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.Id;
 
         if (!project.CanReadExplicitly(userId)) 
         {
@@ -186,19 +188,5 @@ public class ProjectController(IProjectService projectService, IStorageService s
 
         await projectService.RevokeAccessAsync(projectId, targetUserId);
         return NoContent();
-    }
-
-    private Guid GetCurrentUserId()
-    {
-        return (Guid)GetCurrentUserId(false)!;
-    }
-
-    private Guid? GetCurrentUserId(bool allowAnonymous)
-    {
-        var claim = User.FindFirst(ClaimTypes.NameIdentifier)
-                    ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        if (claim is null && !allowAnonymous) throw new UnauthorizedException("Unable to identify the user");
-        return claim is null ? null : Guid.Parse(claim.Value);
     }
 }

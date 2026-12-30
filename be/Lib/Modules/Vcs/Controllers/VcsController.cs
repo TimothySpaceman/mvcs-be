@@ -1,11 +1,10 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Core.Storage;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Vcs.DTOs;
 using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Repository;
 using Lib.Modules.Vcs.Services;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,7 +17,8 @@ public class VcsController(
     IRefService refService,
     ICommitService commitService,
     IPushService pushService,
-    IBlobMetadataRepository blobMetadataRepository
+    IBlobMetadataRepository blobMetadataRepository,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     [HttpGet("{projectId:guid}/vcs/pull")]
@@ -32,7 +32,7 @@ public class VcsController(
         var fromHashId = HashIdHelper.ParseNullable(fromId);
 
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.IdOrNull;
         if (!project.CanRead(userId))
         {
             return NotFound(new
@@ -78,7 +78,7 @@ public class VcsController(
         }
 
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.IdOrNull;
         if (!project.CanRead(userId))
         {
             return NotFound(new
@@ -119,7 +119,7 @@ public class VcsController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId()!.Value;
+        var userId = currentUser.Id;
         if (!project.CanRead(userId))
         {
             return NotFound(new
@@ -150,13 +150,5 @@ public class VcsController(
         }
 
         return NoContent();
-    }
-
-    private Guid? GetCurrentUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        return userIdClaim is null ? null : Guid.Parse(userIdClaim.Value);
     }
 }

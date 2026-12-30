@@ -1,10 +1,8 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Lib.Modules.Users.DTOs;
 using Lib.Modules.Users.Repositories;
 using Lib.Modules.Users.Services;
 using Lib.Shared.DTOs;
-using Lib.Shared.Exceptions;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,7 +10,10 @@ namespace Lib.Modules.Users.Controllers;
 
 [ApiController]
 [Route("api/users")]
-public class UserController(IUserService userService) : ControllerBase
+public class UserController(
+    IUserService userService,
+    ICurrentUser currentUser
+) : ControllerBase
 {
     private const int MaxItemsPerPage = 100;
     private const int MinItemsPerPage = 1;
@@ -67,21 +68,12 @@ public class UserController(IUserService userService) : ControllerBase
     [HttpPatch("{id:guid}")]
     public async Task<ActionResult<UserDto>> Update(Guid id, [FromBody] UserUpdateDto dto)
     {
-        if (id != GetCurrentUserId())
+        if (id != currentUser.Id)
         {
             return StatusCode(403, new { message = "You cannot edit this user" });
         }
 
         var updated = await userService.UpdateByIdAsync(id, dto);
         return Ok(updated);
-    }
-
-    private Guid GetCurrentUserId()
-    {
-        var claim = User.FindFirst(ClaimTypes.NameIdentifier)
-                    ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        if (claim is null) throw new UnauthorizedException("Unable to identify the user");
-        return Guid.Parse(claim.Value);
     }
 }

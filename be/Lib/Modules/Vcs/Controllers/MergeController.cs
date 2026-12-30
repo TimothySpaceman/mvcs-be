@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Core.Identities;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Users.Services;
@@ -8,6 +6,7 @@ using Lib.Modules.Vcs.DTOs;
 using Lib.Modules.Vcs.Repository;
 using Lib.Modules.Vcs.Services;
 using Lib.Shared.DTOs;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,7 +18,8 @@ public class MergeController(
     IUserService userService,
     IProjectService projectService,
     IMergeService mergeService,
-    IMergeRequestRepository mergeRequestRepository
+    IMergeRequestRepository mergeRequestRepository,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     private const int MinPage = 1;
@@ -42,7 +42,7 @@ public class MergeController(
         }
 
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.IdOrNull;
         if (!project.CanRead(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -73,7 +73,7 @@ public class MergeController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId()!.Value;
+        var userId = currentUser.Id;
 
         if (!project.CanRead(userId))
         {
@@ -125,13 +125,5 @@ public class MergeController(
             MergeResult.Success => NoContent(),
             _ => throw new UnreachableException()
         };
-    }
-
-    private Guid? GetCurrentUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        return userIdClaim is null ? null : Guid.Parse(userIdClaim.Value);
     }
 }

@@ -1,11 +1,10 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Lib.Modules.Auth.DTOs;
 using Lib.Modules.Auth.Entities;
 using Lib.Modules.Auth.Services;
 using Lib.Modules.Users.DTOs;
 using Lib.Modules.Users.Services;
 using Lib.Shared.Exceptions;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
@@ -18,7 +17,8 @@ public class DeviceAuthController(
     IDeviceAuthService deviceAuthService,
     ISessionService sessionService,
     IUserService userService,
-    IConfiguration config
+    IConfiguration config,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     [HttpPost("start")]
@@ -118,14 +118,7 @@ public class DeviceAuthController(
 
     private async Task<UserDto> GetCurrentUser()
     {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        if (userIdClaim is null) throw new UnauthorizedException("Unable to identify the user");
-
-        var userId = Guid.Parse(userIdClaim.Value);
-
-        var user = await userService.GetByIdAsync(userId);
+        var user = await userService.GetByIdAsync(currentUser.Id);
         if (user is null) throw new NotFoundException("User not found");
 
         return user;

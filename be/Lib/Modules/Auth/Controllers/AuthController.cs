@@ -1,10 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using System.Text.Json;
 using Lib.Modules.Auth.DTOs;
 using Lib.Modules.Auth.Services;
 using Lib.Modules.Users.DTOs;
 using Lib.Modules.Users.Services;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +18,8 @@ public class AuthController(
     IAuthService authService,
     IUserService userService,
     IConfiguration config,
-    IHostEnvironment env
+    IHostEnvironment env,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     [HttpPost("register")]
@@ -77,20 +77,7 @@ public class AuthController(
     [HttpGet("me")]
     public async Task<IActionResult> GetMe()
     {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        if (userIdClaim is null)
-        {
-            return Unauthorized(new
-            {
-                message = "Unable to identify the user"
-            });
-        }
-
-        var userId = Guid.Parse(userIdClaim.Value);
-
-        var user = await userService.GetByIdAsync(userId);
+        var user = await userService.GetByIdAsync(currentUser.Id);
         if (user is null)
         {
             return NotFound(new

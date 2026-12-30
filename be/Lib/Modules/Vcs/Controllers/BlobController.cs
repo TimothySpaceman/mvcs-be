@@ -1,10 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Transfers.Adapters;
 using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Services;
 using Lib.Shared.Exceptions;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +17,8 @@ namespace Lib.Modules.Vcs.Controllers;
 [Route("api/projects")]
 public class BlobController(
     IProjectService projectService,
-    IBlobTransferService blobTransferService
+    IBlobTransferService blobTransferService,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     [HttpGet("{projectId:guid}/blobs/{blobId}")]
@@ -31,7 +31,7 @@ public class BlobController(
     {
         var blobHashId = HashIdHelper.Parse(blobId);
 
-        var userId = GetCurrentUserId();
+        var userId = currentUser.IdOrNull;
         var project = await projectService.GetRawByIdAsync(projectId);
         if (!project.CanRead(userId)) throw new NotFoundException("Project not found");
 
@@ -81,7 +81,7 @@ public class BlobController(
     public static async Task<DefaultTusConfiguration?> BlobUploads(HttpContext httpContext)
     {
         var projectId = GetProjectId(httpContext);
-        var userId = GetUserId(httpContext);
+        var userId = httpContext.RequestServices.GetRequiredService<ICurrentUser>().IdOrNull;
         if (projectId is null || userId is null) return null;
 
         var projectService = httpContext.RequestServices.GetRequiredService<IProjectService>();
@@ -98,25 +98,9 @@ public class BlobController(
         }
     }
 
-    private Guid? GetCurrentUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        return userIdClaim is null ? null : Guid.Parse(userIdClaim.Value);
-    }
-
     private static Guid? GetProjectId(HttpContext httpContext)
     {
         var projectIdStr = httpContext.GetRouteValue("projectId")?.ToString();
         return Guid.TryParse(projectIdStr, out var projectId) ? projectId : null;
-    }
-
-    private static Guid? GetUserId(HttpContext httpContext)
-    {
-        var userIdClaim = httpContext.User.FindFirst(ClaimTypes.NameIdentifier) ??
-                          httpContext.User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        return userIdClaim is null ? null : Guid.Parse(userIdClaim.Value);
     }
 }

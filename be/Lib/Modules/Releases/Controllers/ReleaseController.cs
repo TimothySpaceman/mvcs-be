@@ -1,5 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Releases.DTOs;
 using Lib.Modules.Releases.Repositories;
@@ -9,6 +7,7 @@ using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Services;
 using Lib.Shared.DTOs;
 using Lib.Shared.Exceptions;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -21,7 +20,8 @@ namespace Lib.Modules.Releases.Controllers;
 public class ReleaseController(
     IProjectService projectService,
     IReleaseService releaseService,
-    IBlobTransferService blobTransferService
+    IBlobTransferService blobTransferService,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     private const int MaxItemsPerPage = 100;
@@ -42,7 +42,7 @@ public class ReleaseController(
         }
 
         var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(GetCurrentUserId(allowAnonymous: true)))
+        if (!project.CanRead(currentUser.IdOrNull))
         {
             return NotFound(new { message = "Project not found" });
         }
@@ -63,7 +63,7 @@ public class ReleaseController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(GetCurrentUserId(allowAnonymous: true)))
+        if (!project.CanRead(currentUser.IdOrNull))
         {
             return NotFound(new { message = "Project not found" });
         }
@@ -86,7 +86,7 @@ public class ReleaseController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(GetCurrentUserId(allowAnonymous: true)))
+        if (!project.CanRead(currentUser.IdOrNull))
         {
             throw new NotFoundException("Project not found");
         }
@@ -150,7 +150,7 @@ public class ReleaseController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.Id;
         if (!project.CanReadExplicitly(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -172,7 +172,7 @@ public class ReleaseController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId();
+        var userId = currentUser.Id;
         if (!project.CanReadExplicitly(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -193,19 +193,5 @@ public class ReleaseController(
 
         await releaseService.DeleteAsync(releaseId);
         return NoContent();
-    }
-
-    private Guid GetCurrentUserId()
-    {
-        return (Guid)GetCurrentUserId(false)!;
-    }
-
-    private Guid? GetCurrentUserId(bool allowAnonymous)
-    {
-        var claim = User.FindFirst(ClaimTypes.NameIdentifier)
-                    ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        if (claim is null && !allowAnonymous) throw new UnauthorizedException("Unable to identify the user");
-        return claim is null ? null : Guid.Parse(claim.Value);
     }
 }

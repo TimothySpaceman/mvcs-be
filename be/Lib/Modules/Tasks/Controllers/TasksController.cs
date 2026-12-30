@@ -1,10 +1,9 @@
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Lib.Modules.Projects.Services;
 using Lib.Modules.Tasks.DTOs;
 using Lib.Modules.Tasks.Repositories;
 using Lib.Modules.Tasks.Services;
 using Lib.Shared.Exceptions;
+using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -15,7 +14,8 @@ namespace Lib.Modules.Tasks.Controllers;
 [Route("api/projects")]
 public class TasksController(
     IProjectService projectService,
-    ITaskService taskService
+    ITaskService taskService,
+    ICurrentUser currentUser
 ) : ControllerBase
 {
     [HttpGet("{projectId:guid}/tasks")]
@@ -26,7 +26,7 @@ public class TasksController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanReadExplicitly(GetCurrentUserId()))
+        if (!project.CanReadExplicitly(currentUser.IdOrNull))
         {
             return NotFound(new { message = "Project not found" });
         }
@@ -48,7 +48,7 @@ public class TasksController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanReadExplicitly(GetCurrentUserId()))
+        if (!project.CanReadExplicitly(currentUser.IdOrNull))
         {
             return NotFound(new { message = "Project not found" });
         }
@@ -70,7 +70,7 @@ public class TasksController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId()!.Value;
+        var userId = currentUser.Id;
         if (!project.CanReadExplicitly(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -92,7 +92,7 @@ public class TasksController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId()!.Value;
+        var userId = currentUser.Id;
         if (!project.CanReadExplicitly(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -120,7 +120,7 @@ public class TasksController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId()!.Value;
+        var userId = currentUser.Id;
         if (!project.CanReadExplicitly(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -149,7 +149,7 @@ public class TasksController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var currentUserId = GetCurrentUserId()!.Value;
+        var currentUserId = currentUser.Id;
         if (!project.CanReadExplicitly(currentUserId))
         {
             return NotFound(new { message = "Project not found" });
@@ -177,7 +177,7 @@ public class TasksController(
     )
     {
         var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = GetCurrentUserId()!.Value;
+        var userId = currentUser.Id;
         if (!project.CanReadExplicitly(userId))
         {
             return NotFound(new { message = "Project not found" });
@@ -196,13 +196,5 @@ public class TasksController(
         {
             return NotFound(new { message = "Task not found" });
         }
-    }
-
-    private Guid? GetCurrentUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)
-                          ?? User.FindFirst(JwtRegisteredClaimNames.Sub);
-
-        return userIdClaim is null ? null : Guid.Parse(userIdClaim.Value);
     }
 }
