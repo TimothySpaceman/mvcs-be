@@ -1,0 +1,570 @@
+{
+  "projects POST (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "200",
+    "owner": "200"
+  },
+  "projects POST (public)": {
+    "anonymous": "401",
+    "stranger": "200",
+    "member": "200",
+    "owner": "200"
+  },
+  "projects/{project} DELETE (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "404 Project not found",
+    "writer": "404 Project not found",
+    "owner": "204"
+  },
+  "projects/{project} DELETE (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "404 Project not found",
+    "writer": "404 Project not found",
+    "owner": "204"
+  },
+  "projects/{project} GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project} GET (public)": {
+    "anonymous": "200",
+    "stranger": "200",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project} PATCH (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "404 Project not found",
+    "writer": "404 Project not found",
+    "owner": "200"
+  },
+  "projects/{project} PATCH (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "404 Project not found",
+    "writer": "404 Project not found",
+    "owner": "200"
+  },
+  "projects/{project}/access/{target} DELETE (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage access for this project",
+    "writer": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "projects/{project}/access/{target} DELETE (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage access for this project",
+    "writer": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "projects/{project}/access/{target} PUT (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage access for this project",
+    "writer": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "projects/{project}/access/{target} PUT (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage access for this project",
+    "writer": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "projects/{project}/blobs/00112233445566778899aabbccddeeff GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Blob not found",
+    "writer": "404 Blob not found",
+    "owner": "404 Blob not found"
+  },
+  "projects/{project}/blobs/00112233445566778899aabbccddeeff GET (public)": {
+    "anonymous": "404 Blob not found",
+    "stranger": "404 Blob not found",
+    "reader": "404 Blob not found",
+    "writer": "404 Blob not found",
+    "owner": "404 Blob not found"
+  },
+  "projects/{project}/blobs/uploads POST (private)": {
+    "anonymous": "404",
+    "stranger": "404",
+    "reader": "404",
+    "writer": "500 Internal server error",
+    "owner": "500 Internal server error"
+  },
+  "projects/{project}/blobs/uploads POST (public)": {
+    "anonymous": "404",
+    "stranger": "404",
+    "reader": "404",
+    "writer": "500 Internal server error",
+    "owner": "500 Internal server error"
+  },
+  "projects/{project}/health GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/health GET (public)": {
+    "anonymous": "200",
+    "stranger": "200",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/members GET (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/members GET (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/releases GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/releases GET (public)": {
+    "anonymous": "200",
+    "stranger": "200",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/releases POST (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage releases for this project",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/releases POST (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage releases for this project",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/releases/files/{file} GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Blob not found",
+    "writer": "404 Blob not found",
+    "owner": "404 Blob not found"
+  },
+  "projects/{project}/releases/files/{file} GET (public)": {
+    "anonymous": "404 Blob not found",
+    "stranger": "404 Blob not found",
+    "reader": "404 Blob not found",
+    "writer": "404 Blob not found",
+    "owner": "404 Blob not found"
+  },
+  "projects/{project}/releases/latest GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/releases/latest GET (public)": {
+    "anonymous": "200",
+    "stranger": "200",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/releases/{release} DELETE (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot delete this release",
+    "writer": "403 You cannot delete this release",
+    "owner": "204"
+  },
+  "projects/{project}/releases/{release} DELETE (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot delete this release",
+    "writer": "403 You cannot delete this release",
+    "owner": "204"
+  },
+  "projects/{project}/tasks GET (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks GET (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks POST (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks POST (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks/{task} DELETE (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "204",
+    "owner": "204"
+  },
+  "projects/{project}/tasks/{task} DELETE (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "204",
+    "owner": "204"
+  },
+  "projects/{project}/tasks/{task} GET (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks/{task} GET (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks/{task} PATCH (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks/{task} PATCH (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/tasks/{task}/assignments POST (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "204",
+    "owner": "204"
+  },
+  "projects/{project}/tasks/{task}/assignments POST (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "204",
+    "owner": "204"
+  },
+  "projects/{project}/tasks/{task}/assignments/{target} DELETE (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "204",
+    "owner": "204"
+  },
+  "projects/{project}/tasks/{task}/assignments/{target} DELETE (public)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot manage tasks for this project",
+    "writer": "204",
+    "owner": "204"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Commit not found",
+    "writer": "404 Commit not found",
+    "owner": "404 Commit not found"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff GET (public)": {
+    "anonymous": "404 Commit not found",
+    "stranger": "404 Commit not found",
+    "reader": "404 Commit not found",
+    "writer": "404 Commit not found",
+    "owner": "404 Commit not found"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff/info GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Commit not found",
+    "writer": "404 Commit not found",
+    "owner": "404 Commit not found"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff/info GET (public)": {
+    "anonymous": "404 Commit not found",
+    "stranger": "404 Commit not found",
+    "reader": "404 Commit not found",
+    "writer": "404 Commit not found",
+    "owner": "404 Commit not found"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff/metadata GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Metadata not found",
+    "writer": "404 Metadata not found",
+    "owner": "404 Metadata not found"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff/metadata GET (public)": {
+    "anonymous": "404 Metadata not found",
+    "stranger": "404 Metadata not found",
+    "reader": "404 Metadata not found",
+    "writer": "404 Metadata not found",
+    "owner": "404 Metadata not found"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff/metadata POST (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot write metadata for this project",
+    "writer": "404 Commit not found",
+    "owner": "404 Commit not found"
+  },
+  "projects/{project}/vcs/commits/00112233445566778899aabbccddeeff/metadata POST (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot write metadata for this project",
+    "reader": "403 You cannot write metadata for this project",
+    "writer": "404 Commit not found",
+    "owner": "404 Commit not found"
+  },
+  "projects/{project}/vcs/commits?refName=main GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Ref not found",
+    "writer": "404 Ref not found",
+    "owner": "404 Ref not found"
+  },
+  "projects/{project}/vcs/commits?refName=main GET (public)": {
+    "anonymous": "404 Ref not found",
+    "stranger": "404 Ref not found",
+    "reader": "404 Ref not found",
+    "writer": "404 Ref not found",
+    "owner": "404 Ref not found"
+  },
+  "projects/{project}/vcs/merge-requests GET (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/vcs/merge-requests GET (public)": {
+    "anonymous": "401",
+    "stranger": "200",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/vcs/merge-requests POST (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot perform merges in this project",
+    "writer": "400 Cannot merge a branch into itself",
+    "owner": "400 Cannot merge a branch into itself"
+  },
+  "projects/{project}/vcs/merge-requests POST (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot perform merges in this project",
+    "reader": "403 You cannot perform merges in this project",
+    "writer": "400 Cannot merge a branch into itself",
+    "owner": "400 Cannot merge a branch into itself"
+  },
+  "projects/{project}/vcs/pull?refName=main GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Ref not found",
+    "writer": "404 Ref not found",
+    "owner": "404 Ref not found"
+  },
+  "projects/{project}/vcs/pull?refName=main GET (public)": {
+    "anonymous": "404 Ref not found",
+    "stranger": "404 Ref not found",
+    "reader": "404 Ref not found",
+    "writer": "404 Ref not found",
+    "owner": "404 Ref not found"
+  },
+  "projects/{project}/vcs/push POST (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "reader": "403 You cannot push to this project",
+    "writer": "400 Empty commits chain provided",
+    "owner": "400 Empty commits chain provided"
+  },
+  "projects/{project}/vcs/push POST (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot push to this project",
+    "reader": "403 You cannot push to this project",
+    "writer": "400 Empty commits chain provided",
+    "owner": "400 Empty commits chain provided"
+  },
+  "projects/{project}/vcs/refs GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/vcs/refs GET (public)": {
+    "anonymous": "200",
+    "stranger": "200",
+    "reader": "200",
+    "writer": "200",
+    "owner": "200"
+  },
+  "projects/{project}/vcs/snapshot?refName=main GET (private)": {
+    "anonymous": "404 Project not found",
+    "stranger": "404 Project not found",
+    "reader": "404 Ref not found",
+    "writer": "404 Ref not found",
+    "owner": "404 Ref not found"
+  },
+  "projects/{project}/vcs/snapshot?refName=main GET (public)": {
+    "anonymous": "404 Ref not found",
+    "stranger": "404 Ref not found",
+    "reader": "404 Ref not found",
+    "writer": "404 Ref not found",
+    "owner": "404 Ref not found"
+  },
+  "storages/{storage} DELETE (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "403 You cannot delete this storage",
+    "owner": "204"
+  },
+  "storages/{storage} DELETE (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot delete this storage",
+    "member": "403 You cannot delete this storage",
+    "owner": "204"
+  },
+  "storages/{storage} GET (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "200",
+    "owner": "200"
+  },
+  "storages/{storage} GET (public)": {
+    "anonymous": "401",
+    "stranger": "200",
+    "member": "200",
+    "owner": "200"
+  },
+  "storages/{storage} PATCH (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "403 You cannot edit this storage",
+    "owner": "200"
+  },
+  "storages/{storage} PATCH (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot edit this storage",
+    "member": "403 You cannot edit this storage",
+    "owner": "200"
+  },
+  "storages/{storage}/access/{target} DELETE (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "storages/{storage}/access/{target} DELETE (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot manage access for this project",
+    "member": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "storages/{storage}/access/{target} PUT (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "storages/{storage}/access/{target} PUT (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot manage access for this project",
+    "member": "403 You cannot manage access for this project",
+    "owner": "204"
+  },
+  "storages/{storage}/config GET (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "403 You cannot configure this storage",
+    "owner": "200"
+  },
+  "storages/{storage}/config GET (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot configure this storage",
+    "member": "403 You cannot configure this storage",
+    "owner": "200"
+  },
+  "storages/{storage}/config PATCH (private)": {
+    "anonymous": "401",
+    "stranger": "404 Storage not found",
+    "member": "403 You cannot configure this storage",
+    "owner": "204"
+  },
+  "storages/{storage}/config PATCH (public)": {
+    "anonymous": "401",
+    "stranger": "403 You cannot configure this storage",
+    "member": "403 You cannot configure this storage",
+    "owner": "204"
+  },
+  "storages/{storage}/health GET (private)": {
+    "anonymous": "404 Storage not found",
+    "stranger": "404 Storage not found",
+    "member": "200",
+    "owner": "200"
+  },
+  "storages/{storage}/health GET (public)": {
+    "anonymous": "200",
+    "stranger": "200",
+    "member": "200",
+    "owner": "200"
+  },
+  "storages/{storage}/members GET (private)": {
+    "anonymous": "401",
+    "stranger": "404 Project not found",
+    "member": "200",
+    "owner": "200"
+  },
+  "storages/{storage}/members GET (public)": {
+    "anonymous": "401",
+    "stranger": "200",
+    "member": "200",
+    "owner": "200"
+  }
+}
