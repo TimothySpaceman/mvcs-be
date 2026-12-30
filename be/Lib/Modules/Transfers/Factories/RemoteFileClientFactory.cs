@@ -1,14 +1,23 @@
-using Lib.Modules.Transfers.Adapters;
-using Lib.Modules.Transfers.ConfigModels;
 using Lib.Modules.Transfers.Utils;
 
 namespace Lib.Modules.Transfers.Factories;
 
-public static class RemoteFileClientFactory
+public abstract class RemoteFileClientFactory
 {
-    public static IRemoteFileClient Create(FtpStorageConfig config)
+    public async Task<IRemoteFileClient> OpenAsync(CancellationToken cancellationToken = default)
     {
-        if (config.Ssh) return new SftpRemoteFileClient(config);
-        return new FtpRemoteFileClient(config);
+        var client = CreateClient();
+        try
+        {
+            await client.ConnectAsync(cancellationToken);
+            return client;
+        }
+        catch
+        {
+            await client.DisposeAsync();
+            throw;
+        }
     }
+
+    protected abstract IRemoteFileClient CreateClient();
 }

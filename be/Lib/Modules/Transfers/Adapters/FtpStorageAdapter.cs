@@ -11,17 +11,23 @@ namespace Lib.Modules.Transfers.Adapters;
 public class FtpStorageAdapter : IStorageAdapter
 {
     private readonly FtpStorageConfig _config;
+    private readonly RemoteFileClientFactory _clientFactory;
     private readonly IRedisService _redisService;
 
-    public FtpStorageAdapter(FtpStorageConfig config, IRedisService redisService)
+    public FtpStorageAdapter(
+        FtpStorageConfig config,
+        RemoteFileClientFactory clientFactory,
+        IRedisService redisService
+    )
     {
         _config = config;
+        _clientFactory = clientFactory;
         _redisService = redisService;
     }
 
     public IFullTusStore CreateTusStore(Guid userId, string scopePath)
     {
-        return new TusFtpStore(_config, userId, scopePath, _redisService);
+        return new TusFtpStore(_config, _clientFactory, userId, scopePath, _redisService);
     }
 
     public async Task<long> GetContentLengthAsync(
@@ -29,8 +35,7 @@ public class FtpStorageAdapter : IStorageAdapter
         CancellationToken cancellationToken = default
     )
     {
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await _clientFactory.OpenAsync(cancellationToken);
 
         var size = await client.GetFileSizeAsync(filePath, cancellationToken);
         if (size < 0) throw new NotFoundException("File not found");
@@ -43,11 +48,9 @@ public class FtpStorageAdapter : IStorageAdapter
         CancellationToken cancellationToken = default
     )
     {
-        var client = RemoteFileClientFactory.Create(_config);
+        var client = await _clientFactory.OpenAsync(cancellationToken);
         try
         {
-            await client.ConnectAsync(cancellationToken);
-
             var size = await client.GetFileSizeAsync(filePath, cancellationToken);
             if (size < 0) throw new NotFoundException("File not found");
 
@@ -80,8 +83,7 @@ public class FtpStorageAdapter : IStorageAdapter
     {
         try
         {
-            await using var client = RemoteFileClientFactory.Create(_config);
-            await client.ConnectAsync(cancellationToken);
+            await using var client = await _clientFactory.OpenAsync(cancellationToken);
             await client.FileExistsAsync(NormalizeRoot(_config.RootPath), cancellationToken);
             return new StorageHealthDto(true, null);
         }

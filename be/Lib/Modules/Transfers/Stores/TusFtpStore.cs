@@ -15,18 +15,21 @@ public class TusFtpStore : IFullTusStore
     private const string PartSuffix = ".part";
 
     private readonly FtpStorageConfig _config;
+    private readonly RemoteFileClientFactory _clientFactory;
     private readonly Guid _userId;
     private readonly string _scopePath;
     private readonly IRedisService _redisService;
 
     public TusFtpStore(
         FtpStorageConfig config,
+        RemoteFileClientFactory clientFactory,
         Guid userId,
         string scopePath,
         IRedisService redisService
     )
     {
         _config = config;
+        _clientFactory = clientFactory;
         _userId = userId;
         _scopePath = scopePath;
         _redisService = redisService;
@@ -40,8 +43,7 @@ public class TusFtpStore : IFullTusStore
         var finalPath = FtpStorageAdapter.BuildFilePath(_config, _scopePath, fileName);
         var partPath = finalPath + PartSuffix;
 
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await _clientFactory.OpenAsync(cancellationToken);
 
         await client.EnsureDirectoryAsync(GetDirectory(partPath), cancellationToken);
         if (await client.FileExistsAsync(partPath, cancellationToken))
@@ -62,8 +64,7 @@ public class TusFtpStore : IFullTusStore
     {
         var record = await GetRecord(fileId);
 
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await _clientFactory.OpenAsync(cancellationToken);
 
         var counting = new CountingStream(stream);
         await client.AppendAsync(record.PartPath, counting, cancellationToken);
@@ -80,8 +81,7 @@ public class TusFtpStore : IFullTusStore
     {
         var record = await GetRecord(fileId);
 
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await _clientFactory.OpenAsync(cancellationToken);
 
         var size = await client.GetFileSizeAsync(record.PartPath, cancellationToken);
         return size < 0 ? 0 : size;
@@ -109,8 +109,7 @@ public class TusFtpStore : IFullTusStore
         var record = await GetRecord(fileId, throwIfNotFound: false);
         if (record is null) return;
 
-        await using var client = RemoteFileClientFactory.Create(_config);
-        await client.ConnectAsync(cancellationToken);
+        await using var client = await _clientFactory.OpenAsync(cancellationToken);
         await client.DeleteFileAsync(record.PartPath, cancellationToken);
 
         await _redisService.DeleteAsync(BuildRecordKey(fileId));
@@ -120,7 +119,7 @@ public class TusFtpStore : IFullTusStore
     {
         var record = await GetRecord(ctx.FileId);
 
-        await using var client = RemoteFileClientFactory.Create(_config);
+        await using var client = await _clientFactory.OpenAsync(ctx.CancellationToken);
 
         var finalSize = await client.GetFileSizeAsync(record.PartPath, ctx.CancellationToken);
         if (finalSize != record.UploadLength)

@@ -37,6 +37,10 @@ public class StorageAdapterFactory(IRedisService redisService) : IStorageAdapter
 
     private FtpStorageAdapter CreateFtpAdapter(Storage storage)
     {
-        return new FtpStorageAdapter(GetConfig<FtpStorageConfig>(storage.Config), redisService);
+        var config = GetConfig<FtpStorageConfig>(storage.Config);
+        RemoteFileClientFactory clientFactory = config.Ssh
+            ? new SftpClientFactory(config)
+            : new FtpClientFactory(config);
+        return new FtpStorageAdapter(config, clientFactory, redisService);
     }
 }
