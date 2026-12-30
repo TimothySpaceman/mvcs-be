@@ -16,9 +16,8 @@ namespace Lib.Modules.Vcs.Controllers;
 [ApiController]
 [Route("api/projects")]
 public class BlobController(
-    IProjectService projectService,
-    IBlobTransferService blobTransferService,
-    ICurrentUser currentUser
+    IProjectAccessService projectAccess,
+    IBlobTransferService blobTransferService
 ) : ControllerBase
 {
     [HttpGet("{projectId:guid}/blobs/{blobId}")]
@@ -31,9 +30,7 @@ public class BlobController(
     {
         var blobHashId = HashIdHelper.Parse(blobId);
 
-        var userId = currentUser.IdOrNull;
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(userId)) throw new NotFoundException("Project not found");
+        var project = await projectAccess.GetReadableAsync(projectId);
 
         ByteRange? range = null;
         if (Request.Headers.TryGetValue("Range", out var rangeHeader))
@@ -80,19 +77,21 @@ public class BlobController(
 
     public static async Task<DefaultTusConfiguration?> BlobUploads(HttpContext httpContext)
     {
+        var services = httpContext.RequestServices;
         var projectId = GetProjectId(httpContext);
-        var userId = httpContext.RequestServices.GetRequiredService<ICurrentUser>().IdOrNull;
+        var userId = services.GetRequiredService<ICurrentUser>().IdOrNull;
         if (projectId is null || userId is null) return null;
 
-        var projectService = httpContext.RequestServices.GetRequiredService<IProjectService>();
         try
         {
-            var project = await projectService.GetRawByIdAsync(projectId.Value);
-            if (!project.CanWrite(userId.Value)) return null;
-            var blobTransferService = httpContext.RequestServices.GetRequiredService<IBlobTransferService>();
+            var projectAccess = services.GetRequiredService<IProjectAccessService>();
+            var project = await projectAccess.GetForMemberAsync(projectId.Value);
+            projectAccess.EnsureCanWrite(project, "You cannot upload files to this project");
+
+            var blobTransferService = services.GetRequiredService<IBlobTransferService>();
             return await blobTransferService.GetTusConfigurationAsync(project, userId.Value);
         }
-        catch (NotFoundException)
+        catch (Exception ex) when (ex is NotFoundException or ForbiddenException)
         {
             return null;
         }

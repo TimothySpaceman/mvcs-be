@@ -3,7 +3,6 @@ using Lib.Modules.Projects.Services;
 using Lib.Modules.Vcs.DTOs;
 using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Services;
-using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,9 +11,8 @@ namespace Lib.Modules.Vcs.Controllers;
 [ApiController]
 [Route("api/projects")]
 public class SnapshotMetadataController(
-    IProjectService projectService,
-    ISnapshotMetadataService snapshotMetadataService,
-    ICurrentUser currentUser
+    IProjectAccessService projectAccess,
+    ISnapshotMetadataService snapshotMetadataService
 ) : ControllerBase
 {
     [HttpGet("{projectId:guid}/vcs/commits/{commitId}/metadata")]
@@ -24,11 +22,7 @@ public class SnapshotMetadataController(
         CancellationToken cancellationToken = default
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(currentUser.IdOrNull))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         var commitIdValue = HashIdHelper.ParseNullable(commitId);
         if (commitIdValue is null)
@@ -54,17 +48,8 @@ public class SnapshotMetadataController(
         CancellationToken cancellationToken = default
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot write metadata for this project" });
-        }
+        var project = await projectAccess.GetReadableAsync(projectId);
+        projectAccess.EnsureCanWrite(project, "You cannot write metadata for this project");
 
         var commitIdValue = HashIdHelper.ParseNullable(commitId);
         if (commitIdValue is null)

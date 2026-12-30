@@ -16,6 +16,7 @@ public static class StoragesModule
         
         services.AddScoped<IStorageRepository, StorageRepository>();
         services.AddScoped<IStorageService, StorageService>();
+        services.AddScoped<IStorageAccessService, StorageAccessService>();
  
         return services;
     }

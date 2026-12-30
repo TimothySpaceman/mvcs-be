@@ -12,6 +12,7 @@ public static class ProjectsModule
     {
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IProjectService, ProjectService>();
+        services.AddScoped<IProjectAccessService, ProjectAccessService>();
         return services;
     }
 

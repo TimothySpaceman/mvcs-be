@@ -4,7 +4,6 @@ using Lib.Modules.Vcs.DTOs;
 using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Repository;
 using Lib.Modules.Vcs.Services;
-using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,12 +12,11 @@ namespace Lib.Modules.Vcs.Controllers;
 [ApiController]
 [Route("api/projects")]
 public class VcsController(
-    IProjectService projectService,
+    IProjectAccessService projectAccess,
     IRefService refService,
     ICommitService commitService,
     IPushService pushService,
-    IBlobMetadataRepository blobMetadataRepository,
-    ICurrentUser currentUser
+    IBlobMetadataRepository blobMetadataRepository
 ) : ControllerBase
 {
     [HttpGet("{projectId:guid}/vcs/pull")]
@@ -31,15 +29,7 @@ public class VcsController(
     {
         var fromHashId = HashIdHelper.ParseNullable(fromId);
 
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.IdOrNull;
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new
-            {
-                message = "Project not found"
-            });
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         var refValue = await refService.GetRefValueAsync(projectId, refName, cancellationToken);
         if (refValue is null)
@@ -77,15 +67,7 @@ public class VcsController(
             });
         }
 
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.IdOrNull;
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new
-            {
-                message = "Project not found"
-            });
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         HashId targetId;
         if (commitId is not null)
@@ -118,20 +100,8 @@ public class VcsController(
         CancellationToken cancellationToken
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new
-            {
-                message = "Project not found"
-            });
-        }
-
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot push to this project" });
-        }
+        var project = await projectAccess.GetReadableAsync(projectId);
+        projectAccess.EnsureCanWrite(project, "You cannot push to this project");
 
         var result = await pushService.ApplyPushAsync(
             project,

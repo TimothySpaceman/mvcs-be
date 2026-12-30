@@ -13,7 +13,8 @@ namespace Lib.Modules.Projects.Controllers;
 [Route("api/projects")]
 public class ProjectController(
     IProjectService projectService,
-    IStorageService storageService,
+    IProjectAccessService projectAccess,
+    IStorageAccessService storageAccess,
     ICurrentUser currentUser
 ) : ControllerBase
 {
@@ -64,62 +65,36 @@ public class ProjectController(
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProjectDto>> GetById(Guid id)
     {
-        var project = await projectService.GetRawByIdAsync(id);
-        var userId = currentUser.IdOrNull;
-        if (project.CanRead(userId)) return Ok(ProjectDto.FromProject(project, userId));
-        return NotFound(new { message = "Project not found" });
+        var project = await projectAccess.GetReadableAsync(id);
+        return Ok(ProjectDto.FromProject(project, currentUser.IdOrNull));
     }
 
     [Authorize]
     [HttpPost]
     public async Task<ActionResult<ProjectDto>> Create([FromBody] ProjectCreateDto createDto)
     {
-        var userId = currentUser.Id;
+        var storage = await storageAccess.GetReadableAsync(createDto.StorageId);
+        storageAccess.EnsureCanWrite(storage, "You cannot create a project on this storage");
 
-        var storage = await storageService.GetRawByIdAsync(createDto.StorageId);
-        if (storage.IsPublic) return await projectService.CreateAsync(userId, createDto);
-
-        var storageAccess = storage.AccessEntries.FirstOrDefault(a => a.UserId == userId);
-        if (storageAccess is null)
-        {
-            return StatusCode(404, new { message = "Storage not found" });
-        }
-
-        if (!storageAccess.CanWrite)
-        {
-            return StatusCode(403, new { message = "You cannot create a project on this storage" });
-        }
-
-        return await projectService.CreateAsync(userId, createDto);
+        return await projectService.CreateAsync(currentUser.Id, createDto);
     }
 
     [Authorize]
     [HttpPatch("{id:guid}")]
     public async Task<ActionResult<ProjectDto>> Update(Guid id, [FromBody] ProjectUpdateDto dto)
     {
-        var project = await projectService.GetByIdAsync(id);
-        var userId = currentUser.Id;
-        if (project is null || project.AuthorId != userId)
-        {
-            return NotFound(new
-            {
-                message = "Project not found"
-            });
-        }
+        var project = await projectAccess.GetForMemberAsync(id);
+        projectAccess.EnsureOwner(project, "You cannot edit this project");
 
-        var updated = await projectService.UpdateAsync(id, dto, userId);
-        return Ok(updated);
+        return Ok(await projectService.UpdateAsync(id, dto, currentUser.Id));
     }
 
     [Authorize]
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ProjectDto>> Delete(Guid id)
     {
-        var project = await projectService.GetByIdAsync(id);
-        if (project is null || project.AuthorId != currentUser.Id)
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        var project = await projectAccess.GetForMemberAsync(id);
+        projectAccess.EnsureOwner(project, "You cannot delete this project");
 
         await projectService.DeleteAsync(id);
         return NoContent();
@@ -132,11 +107,7 @@ public class ProjectController(
         [FromQuery] List<ProjectAccessLevel>? accessLevels = null
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanReadExplicitly(currentUser.Id))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        var project = await projectAccess.GetForMemberAsync(projectId);
 
         var members = project.AccessEntries
             .Select(a => new ProjectMemberDto(a.UserId, a.CanWrite ? ProjectAccessLevel.Write : ProjectAccessLevel.Read))
@@ -154,17 +125,8 @@ public class ProjectController(
     [HttpPut("{projectId:guid}/access/{targetUserId:guid}")]
     public async Task<ActionResult> GrantAccess(Guid projectId, Guid targetUserId, [FromBody] ProjectGrantAccessDto dto)
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-
-        if (!project.CanReadExplicitly(userId)) 
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (project.AuthorId != userId) 
-        {
-            return StatusCode(403, new { message = "You cannot manage access for this project" });
-        }
+        var project = await projectAccess.GetForMemberAsync(projectId);
+        projectAccess.EnsureOwner(project, "You cannot manage access for this project");
 
         await projectService.GrantAccessAsync(projectId, targetUserId, dto.AccessType);
         return NoContent();
@@ -174,17 +136,8 @@ public class ProjectController(
     [HttpDelete("{projectId:guid}/access/{targetUserId:guid}")]
     public async Task<ActionResult> RevokeAccess(Guid projectId, Guid targetUserId)
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-
-        if (!project.CanReadExplicitly(userId)) 
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (project.AuthorId != userId) 
-        {
-            return StatusCode(403, new { message = "You cannot manage access for this project" });
-        }
+        var project = await projectAccess.GetForMemberAsync(projectId);
+        projectAccess.EnsureOwner(project, "You cannot manage access for this project");
 
         await projectService.RevokeAccessAsync(projectId, targetUserId);
         return NoContent();

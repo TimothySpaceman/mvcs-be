@@ -18,7 +18,7 @@ namespace Lib.Modules.Releases.Controllers;
 [ApiController]
 [Route("api/projects")]
 public class ReleaseController(
-    IProjectService projectService,
+    IProjectAccessService projectAccess,
     IReleaseService releaseService,
     IBlobTransferService blobTransferService,
     ICurrentUser currentUser
@@ -41,11 +41,7 @@ public class ReleaseController(
             return BadRequest(new { message = "Invalid pagination parameters" });
         }
 
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(currentUser.IdOrNull))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         var releases = await releaseService.GetAllAsync(new ReleaseFilter
         {
@@ -62,11 +58,7 @@ public class ReleaseController(
         [FromRoute] Guid projectId
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(currentUser.IdOrNull))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         var release = await releaseService.GetLatestAsync(projectId);
         if (release is null)
@@ -85,11 +77,7 @@ public class ReleaseController(
         CancellationToken cancellationToken
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(currentUser.IdOrNull))
-        {
-            throw new NotFoundException("Project not found");
-        }
+        var project = await projectAccess.GetReadableAsync(projectId);
 
         var file = await releaseService.GetRawFileByIdAsync(fileId);
         var release = await releaseService.GetRawByIdAsync(file.ReleaseId);
@@ -149,16 +137,9 @@ public class ReleaseController(
         [FromBody] CreateReleaseDto dto
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
+        var project = await projectAccess.GetForMemberAsync(projectId);
         var userId = currentUser.Id;
-        if (!project.CanReadExplicitly(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot manage releases for this project" });
-        }
+        projectAccess.EnsureCanWrite(project, "You cannot manage releases for this project");
 
         var release = await releaseService.CreateAsync(projectId, userId, dto);
         return Ok(release);
@@ -171,12 +152,8 @@ public class ReleaseController(
         [FromRoute] Guid releaseId
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
+        var project = await projectAccess.GetForMemberAsync(projectId);
         var userId = currentUser.Id;
-        if (!project.CanReadExplicitly(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
 
         var release = await releaseService.GetRawByIdAsync(releaseId);
         if (release.ProjectId != projectId)

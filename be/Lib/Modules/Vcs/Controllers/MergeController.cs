@@ -16,7 +16,7 @@ namespace Lib.Modules.Vcs.Controllers;
 [Route("api/projects")]
 public class MergeController(
     IUserService userService,
-    IProjectService projectService,
+    IProjectAccessService projectAccess,
     IMergeService mergeService,
     IMergeRequestRepository mergeRequestRepository,
     ICurrentUser currentUser
@@ -41,12 +41,7 @@ public class MergeController(
             return BadRequest(new { message = "Invalid pagination parameters" });
         }
 
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.IdOrNull;
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         var items = await mergeRequestRepository.GetAllByProjectIdAsync(
             projectId,
@@ -72,21 +67,9 @@ public class MergeController(
         CancellationToken cancellationToken
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
+        var project = await projectAccess.GetReadableAsync(projectId);
         var userId = currentUser.Id;
-
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new
-            {
-                message = "Project not found"
-            });
-        }
-
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot perform merges in this project" });
-        }
+        projectAccess.EnsureCanWrite(project, "You cannot perform merges in this project");
 
         if (bodyDto.TargetRefName == bodyDto.SourceRefName)
         {

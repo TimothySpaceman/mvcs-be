@@ -4,7 +4,6 @@ using Lib.Modules.Vcs.DTOs;
 using Lib.Modules.Vcs.Helpers;
 using Lib.Modules.Vcs.Services;
 using Lib.Shared.DTOs;
-using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ICommitService = Lib.Modules.Vcs.Services.ICommitService;
 
@@ -13,10 +12,9 @@ namespace Lib.Modules.Vcs.Controllers;
 [ApiController]
 [Route("api/projects")]
 public class CommitsController(
-    IProjectService projectService,
+    IProjectAccessService projectAccess,
     IRefService refService,
-    ICommitService commitService,
-    ICurrentUser currentUser
+    ICommitService commitService
 ) : ControllerBase
 {
     private const int DefaultHistoryLimit = 50;
@@ -37,12 +35,7 @@ public class CommitsController(
             return BadRequest(new { message = "Invalid limit" });
         }
 
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.IdOrNull;
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         var refValue = await refService.GetRefValueAsync(projectId, refName, cancellationToken);
         if (refValue is null)
@@ -97,11 +90,7 @@ public class CommitsController(
         CancellationToken cancellationToken
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanRead(currentUser.IdOrNull))
-        {
-            return (null, NotFound(new { message = "Project not found" }));
-        }
+        await projectAccess.GetReadableAsync(projectId);
 
         var hashId = HashIdHelper.ParseNullable(commitId);
         if (hashId is null)

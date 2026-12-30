@@ -12,6 +12,7 @@ namespace Lib.Modules.Storages.Controllers;
 [Route("api/storages")]
 public class StorageController(
     IStorageService storageService,
+    IStorageAccessService storageAccess,
     ICurrentUser currentUser
 ) : ControllerBase
 {
@@ -26,13 +27,8 @@ public class StorageController(
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<StorageDto>> GetById(Guid id)
     {
-        var storage = await GetStorage(id);
-        var userId = currentUser.Id;
-        if (storage.CanRead(userId)) return Ok(StorageDto.FromStorage(storage, userId));
-        return NotFound(new
-        {
-            message = "Storage not found"
-        });
+        var storage = await storageAccess.GetReadableAsync(id);
+        return Ok(StorageDto.FromStorage(storage, currentUser.Id));
     }
 
     [HttpPost]
@@ -46,11 +42,9 @@ public class StorageController(
     [HttpPatch("{id:guid}")]
     public async Task<ActionResult<StorageDto>> Update(Guid id, [FromBody] StorageUpdateDto dto)
     {
-        var storage = await GetStorage(id);
+        var storage = await storageAccess.GetReadableAsync(id);
         var userId = currentUser.Id;
-
-        if (!storage.CanRead(userId)) return NotFound(new { message = "Storage not found" });
-        if (!storage.IsOwnedBy(userId)) return StatusCode(403, new { message = "You cannot edit this storage" });
+        storageAccess.EnsureOwner(storage, "You cannot edit this storage");
 
         var updated = await storageService.UpdateAsync(id, dto, userId);
         return Ok(updated);
@@ -59,11 +53,8 @@ public class StorageController(
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult> Delete(Guid id)
     {
-        var storage = await GetStorage(id);
-        var userId = currentUser.Id;
-
-        if (!storage.CanRead(userId)) return NotFound(new { message = "Storage not found" });
-        if (!storage.IsOwnedBy(userId)) return StatusCode(403, new { message = "You cannot delete this storage" });
+        var storage = await storageAccess.GetReadableAsync(id);
+        storageAccess.EnsureOwner(storage, "You cannot delete this storage");
 
         await storageService.DeleteAsync(id);
         return NoContent();
@@ -72,11 +63,8 @@ public class StorageController(
     [HttpGet("{id:guid}/config")]
     public async Task<ActionResult<StorageConfigDto>> GetConfig(Guid id)
     {
-        var storage = await GetStorage(id);
-        var userId = currentUser.Id;
-
-        if (!storage.CanRead(userId)) return NotFound(new { message = "Storage not found" });
-        if (!storage.IsOwnedBy(userId)) return StatusCode(403, new { message = "You cannot configure this storage" });
+        var storage = await storageAccess.GetReadableAsync(id);
+        storageAccess.EnsureOwner(storage, "You cannot configure this storage");
 
         var result = await storageService.GetConfigAsync(id);
         return Ok(result);
@@ -85,11 +73,8 @@ public class StorageController(
     [HttpPatch("{id:guid}/config")]
     public async Task<ActionResult> UpdateConfig(Guid id, [FromBody] StorageUpdateConfigDto dto)
     {
-        var storage = await GetStorage(id);
-        var userId = currentUser.Id;
-
-        if (!storage.CanRead(userId)) return NotFound(new { message = "Storage not found" });
-        if (!storage.IsOwnedBy(userId)) return StatusCode(403, new { message = "You cannot configure this storage" });
+        var storage = await storageAccess.GetReadableAsync(id);
+        storageAccess.EnsureOwner(storage, "You cannot configure this storage");
 
         await storageService.UpdateConfigAsync(id, dto);
         return NoContent();
@@ -102,11 +87,7 @@ public class StorageController(
         [FromQuery] List<StorageAccessLevel>? accessLevels = null
     )
     {
-        var storage = await storageService.GetRawByIdAsync(id);
-        if (!storage.CanRead(currentUser.Id))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        var storage = await storageAccess.GetReadableAsync(id);
 
         var members = storage.AccessEntries
             .Select(a => new StorageMemberDto(
@@ -125,17 +106,8 @@ public class StorageController(
     [HttpPut("{id:guid}/access/{targetUserId:guid}")]
     public async Task<ActionResult> GrantAccess(Guid id, Guid targetUserId, [FromBody] StorageGrantAccessDto dto)
     {
-        var storage = await GetStorage(id);
-        var userId = currentUser.Id;
-
-        if (!storage.CanRead(userId))
-        {
-            return NotFound(new { message = "Storage not found" });
-        }
-        if (!storage.IsOwnedBy(userId))
-        {
-            return StatusCode(403, new { message = "You cannot manage access for this project" });
-        }
+        var storage = await storageAccess.GetReadableAsync(id);
+        storageAccess.EnsureOwner(storage, "You cannot manage access for this storage");
 
         await storageService.GrantAccessAsync(id, dto with { UserId = targetUserId });
         return NoContent();
@@ -144,25 +116,10 @@ public class StorageController(
     [HttpDelete("{id:guid}/access/{targetUserId:guid}")]
     public async Task<ActionResult> RevokeAccess(Guid id, Guid targetUserId)
     {
-        var storage = await GetStorage(id);
-        var userId = currentUser.Id;
-
-        if (!storage.CanRead(userId))
-        {
-            return NotFound(new { message = "Storage not found" });
-        }
-
-        if (!storage.IsOwnedBy(userId))
-        {
-            return StatusCode(403, new { message = "You cannot manage access for this project" });
-        }
+        var storage = await storageAccess.GetReadableAsync(id);
+        storageAccess.EnsureOwner(storage, "You cannot manage access for this storage");
 
         await storageService.RevokeAccessAsync(id, targetUserId);
         return NoContent();
-    }
-
-    private Task<Storage> GetStorage(Guid storageId)
-    {
-        return storageService.GetRawByIdAsync(storageId);
     }
 }

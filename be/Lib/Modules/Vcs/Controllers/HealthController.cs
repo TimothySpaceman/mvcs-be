@@ -2,7 +2,6 @@ using Lib.Modules.Projects.Services;
 using Lib.Modules.Storages.Services;
 using Lib.Modules.Transfers.DTOs;
 using Lib.Modules.Transfers.Services;
-using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Lib.Modules.Vcs.Controllers;
@@ -10,10 +9,9 @@ namespace Lib.Modules.Vcs.Controllers;
 [ApiController]
 [Route("api/projects")]
 public class HealthController(
-    IProjectService projectService,
+    IProjectAccessService projectAccess,
     IStorageService storageService,
-    ITransferService transferService,
-    ICurrentUser currentUser
+    ITransferService transferService
 ) : ControllerBase
 {
     [HttpGet("{projectId:guid}/health")]
@@ -22,15 +20,7 @@ public class HealthController(
         CancellationToken cancellationToken
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.IdOrNull;
-        if (!project.CanRead(userId))
-        {
-            return NotFound(new
-            {
-                message = "Project not found"
-            });
-        }
+        var project = await projectAccess.GetReadableAsync(projectId);
         
         var storage = await storageService.GetRawByIdAsync(project.StorageId);
 
