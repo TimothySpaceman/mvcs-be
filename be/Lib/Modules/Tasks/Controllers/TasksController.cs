@@ -2,7 +2,6 @@ using Lib.Modules.Projects.Services;
 using Lib.Modules.Tasks.DTOs;
 using Lib.Modules.Tasks.Repositories;
 using Lib.Modules.Tasks.Services;
-using Lib.Shared.Exceptions;
 using Lib.Shared.Identity;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +12,7 @@ namespace Lib.Modules.Tasks.Controllers;
 [ApiController]
 [Route("api/projects")]
 public class TasksController(
-    IProjectService projectService,
+    IProjectAccessService projectAccess,
     ITaskService taskService,
     ICurrentUser currentUser
 ) : ControllerBase
@@ -25,11 +24,7 @@ public class TasksController(
         [FromQuery] Entities.TaskStatus? status
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanReadExplicitly(currentUser.IdOrNull))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
+        await projectAccess.GetForMemberAsync(projectId);
 
         var tasks = await taskService.GetAllAsync(new TaskFilter
         {
@@ -47,20 +42,8 @@ public class TasksController(
         [FromRoute] Guid taskId
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        if (!project.CanReadExplicitly(currentUser.IdOrNull))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-
-        try
-        {
-            return Ok(await taskService.GetByIdAsync(taskId));
-        }
-        catch (NotFoundException)
-        {
-            return NotFound(new { message = "Task not found" });
-        }
+        await projectAccess.GetForMemberAsync(projectId);
+        return Ok(await taskService.GetByIdAsync(projectId, taskId));
     }
 
     [HttpPost("{projectId:guid}/tasks")]
@@ -69,21 +52,10 @@ public class TasksController(
         [FromBody] CreateTaskDto dto
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-        if (!project.CanReadExplicitly(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot manage tasks for this project" });
-        }
-
-        var task = await taskService.CreateAsync(projectId, userId, dto);
-        return Ok(task);
+        await EnsureCanManageTasksAsync(projectId);
+        return Ok(await taskService.CreateAsync(projectId, currentUser.Id, dto));
     }
-    
+
     [HttpPatch("{projectId:guid}/tasks/{taskId:guid}")]
     public async Task<ActionResult<TaskDto>> Update(
         [FromRoute] Guid projectId,
@@ -91,25 +63,8 @@ public class TasksController(
         [FromBody] UpdateTaskDto dto
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-        if (!project.CanReadExplicitly(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot manage tasks for this project" });
-        }
-
-        try
-        {
-            return Ok(await taskService.UpdateAsync(taskId, dto));
-        }
-        catch (NotFoundException)
-        {
-            return NotFound(new { message = "Task not found" });
-        }
+        await EnsureCanManageTasksAsync(projectId);
+        return Ok(await taskService.UpdateAsync(projectId, taskId, dto));
     }
 
     [HttpPost("{projectId:guid}/tasks/{taskId:guid}/assignments")]
@@ -119,26 +74,9 @@ public class TasksController(
         [FromBody] TaskAssignmentDto dto
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-        if (!project.CanReadExplicitly(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot manage tasks for this project" });
-        }
-
-        try
-        {
-            await taskService.AssignUserAsync(taskId, dto.UserId);
-            return NoContent();
-        }
-        catch (NotFoundException)
-        {
-            return NotFound(new { message = "Task not found" });
-        }
+        await EnsureCanManageTasksAsync(projectId);
+        await taskService.AssignUserAsync(projectId, taskId, dto.UserId);
+        return NoContent();
     }
 
     [HttpDelete("{projectId:guid}/tasks/{taskId:guid}/assignments/{userId:guid}")]
@@ -148,26 +86,9 @@ public class TasksController(
         [FromRoute] Guid userId
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var currentUserId = currentUser.Id;
-        if (!project.CanReadExplicitly(currentUserId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (!project.CanWrite(currentUserId))
-        {
-            return StatusCode(403, new { message = "You cannot manage tasks for this project" });
-        }
-
-        try
-        {
-            await taskService.UnassignUserAsync(taskId, userId);
-            return NoContent();
-        }
-        catch (NotFoundException)
-        {
-            return NotFound(new { message = "Task not found" });
-        }
+        await EnsureCanManageTasksAsync(projectId);
+        await taskService.UnassignUserAsync(projectId, taskId, userId);
+        return NoContent();
     }
 
     [HttpDelete("{projectId:guid}/tasks/{taskId:guid}")]
@@ -176,25 +97,14 @@ public class TasksController(
         [FromRoute] Guid taskId
     )
     {
-        var project = await projectService.GetRawByIdAsync(projectId);
-        var userId = currentUser.Id;
-        if (!project.CanReadExplicitly(userId))
-        {
-            return NotFound(new { message = "Project not found" });
-        }
-        if (!project.CanWrite(userId))
-        {
-            return StatusCode(403, new { message = "You cannot manage tasks for this project" });
-        }
+        await EnsureCanManageTasksAsync(projectId);
+        await taskService.DeleteAsync(projectId, taskId);
+        return NoContent();
+    }
 
-        try
-        {
-            await taskService.DeleteAsync(taskId);
-            return NoContent();
-        }
-        catch (NotFoundException)
-        {
-            return NotFound(new { message = "Task not found" });
-        }
+    private async Task EnsureCanManageTasksAsync(Guid projectId)
+    {
+        var project = await projectAccess.GetForMemberAsync(projectId);
+        projectAccess.EnsureCanWrite(project, "You cannot manage tasks for this project");
     }
 }

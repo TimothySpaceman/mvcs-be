@@ -13,16 +13,16 @@ public class TaskService(ITaskRepository repository) : ITaskService
         return tasks.Select(TaskDto.FromEntity).ToList();
     }
 
-    public async Task<TaskDto> GetByIdAsync(Guid id)
+    public async Task<TaskDto> GetByIdAsync(Guid projectId, Guid id)
     {
-        var task = await GetRawByIdAsync(id);
+        var task = await GetRawByIdAsync(projectId, id);
         return TaskDto.FromEntity(task);
     }
 
-    public async Task<ProjectTask> GetRawByIdAsync(Guid id)
+    public async Task<ProjectTask> GetRawByIdAsync(Guid projectId, Guid id)
     {
         var task = await repository.GetByIdAsync(id);
-        if (task is null) throw new NotFoundException("Task not found");
+        if (task is null || task.ProjectId != projectId) throw new NotFoundException("Task not found");
         return task;
     }
 
@@ -41,9 +41,9 @@ public class TaskService(ITaskRepository repository) : ITaskService
         return TaskDto.FromEntity(task);
     }
 
-    public async Task<TaskDto> UpdateAsync(Guid id, UpdateTaskDto dto)
+    public async Task<TaskDto> UpdateAsync(Guid projectId, Guid id, UpdateTaskDto dto)
     {
-        var task = await GetRawByIdAsync(id);
+        var task = await GetRawByIdAsync(projectId, id);
         task.Update(dto.Title, dto.Description, dto.Deadline);
 
         if (task.CommitId != dto.CommitId)
@@ -61,26 +61,26 @@ public class TaskService(ITaskRepository repository) : ITaskService
         return TaskDto.FromEntity(task);
     }
 
-    public async Task AssignUserAsync(Guid id, Guid userId)
+    public async Task AssignUserAsync(Guid projectId, Guid id, Guid userId)
     {
-        var task = await GetRawByIdAsync(id);
+        var task = await GetRawByIdAsync(projectId, id);
         if (task.Assignments.Any(a => a.UserId == userId)) return;
         await repository.AddAssignmentAsync(TaskAssignment.Create(task.Id, userId));
         await repository.SaveChangesAsync();
     }
 
-    public async Task UnassignUserAsync(Guid id, Guid userId)
+    public async Task UnassignUserAsync(Guid projectId, Guid id, Guid userId)
     {
-        var task = await GetRawByIdAsync(id);
+        var task = await GetRawByIdAsync(projectId, id);
         var assignment = task.Assignments.FirstOrDefault(a => a.UserId == userId);
         if (assignment is null) throw new NotFoundException("Assignment not found");
         repository.DeleteAssignment(assignment);
         await repository.SaveChangesAsync();
     }
 
-    public async Task DeleteAsync(Guid id)
+    public async Task DeleteAsync(Guid projectId, Guid id)
     {
-        var task = await GetRawByIdAsync(id);
+        var task = await GetRawByIdAsync(projectId, id);
         repository.Delete(task);
         await repository.SaveChangesAsync();
     }
