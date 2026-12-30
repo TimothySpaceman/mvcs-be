@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Lib.Modules.Storages.Entities.Schema;
 
 public class PasswordSchemaField : SchemaField
@@ -10,4 +12,6 @@ public class PasswordSchemaField : SchemaField
     {
         Type = SchemaFieldType.Password;
     }
+
+    public override string? Validate(JsonElement value) => ValidateLength(value, MinLength, MaxLength);
 }

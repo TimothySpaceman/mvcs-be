@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Lib.Modules.Storages.Entities.Schema;
 
 public class BooleanSchemaField : SchemaField
@@ -7,5 +9,10 @@ public class BooleanSchemaField : SchemaField
     public BooleanSchemaField()
     {
         Type = SchemaFieldType.Boolean;
+    }
+
+    public override string? Validate(JsonElement value)
+    {
+        return value.ValueKind is JsonValueKind.True or JsonValueKind.False ? null : "must be a boolean";
     }
 }

@@ -5,7 +5,10 @@ using Lib.Shared.Exceptions;
 
 namespace Lib.Modules.Storages.Services;
 
-public class StorageService(IStorageRepository repository) : IStorageService
+public class StorageService(
+    IStorageRepository repository,
+    IStorageTypeRepository typeRepository
+) : IStorageService
 {
     public async Task<List<StorageDto>> GetAllByUserIdAsync(Guid userId)
     {
@@ -34,7 +37,11 @@ public class StorageService(IStorageRepository repository) : IStorageService
 
     public async Task<StorageDto> CreateAsync(Guid ownerId, StorageCreateDto createDto)
     {
-        var storage = Storage.Create(createDto.Name, createDto.StorageTypeId, createDto.Config);
+        var type = await typeRepository.GetByIdAsync(createDto.StorageTypeId);
+        if (type is null) throw new BadRequestException("Storage type not found");
+
+        var config = StorageConfigNormalizer.Normalize(type.ConfigSchema, createDto.Config);
+        var storage = Storage.Create(createDto.Name, type.Id, config);
         var ownerAccess = StorageAccess.Create(storage.Id, ownerId, StorageAccessType.Owner);
 
         await repository.AddAsync(storage);
@@ -54,13 +61,18 @@ public class StorageService(IStorageRepository repository) : IStorageService
     {
         var storage = await GetRawByIdAsync(id);
         storage.Rename(updateDto.Name);
+        await repository.SaveChangesAsync();
         return StorageDto.FromStorage(storage, userId);
     }
 
     public async Task UpdateConfigAsync(Guid id, StorageUpdateConfigDto updateDto)
     {
         var storage = await GetRawByIdAsync(id);
-        storage.UpdateConfig(updateDto.Config);
+        storage.UpdateConfig(StorageConfigNormalizer.Normalize(
+            storage.StorageType.ConfigSchema,
+            updateDto.Config,
+            storage.Config
+        ));
         await repository.SaveChangesAsync();
     }
 

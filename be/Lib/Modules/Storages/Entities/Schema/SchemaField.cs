@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Lib.Modules.Storages.Entities.Schema;
 
 public enum SchemaFieldType
@@ -16,4 +18,16 @@ public abstract class SchemaField
     public string? Description { get; init; }
     public bool Required { get; init; }
     public SchemaFieldType Type { get; init; }
+
+    public abstract string? Validate(JsonElement value);
+
+    protected static string? ValidateLength(JsonElement value, int? min, int? max)
+    {
+        if (value.ValueKind != JsonValueKind.String) return "must be a string";
+
+        var length = value.GetString()!.Length;
+        if (length < min) return $"must be at least {min} characters long";
+        if (length > max) return $"must be at most {max} characters long";
+        return null;
+    }
 }
